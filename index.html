@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.0.3-answer-recognition">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="4.1-k12-smooth-perf">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -166,13 +166,7 @@
     const runs = runsOf(p, imgIds, []);
     const ppr = kid(p, 'w:pPr');
     const numbered = !!(ppr && kid(ppr, 'w:numPr'));
-    return {
-      type: 'p', runs, imgIds, numbered,
-      text: runs.map(r => r.t).join(''),
-      uk: [].concat(...runs.map(r => r.t.split('').map(() => !!r.u))),
-      // Đánh dấu định dạng nổi bật của run để bộ đọc chung nhận ra đáp án in đậm/tô màu/gạch chân.
-      mk: [].concat(...runs.map(r => r.t.split('').map(() => !!(r.b || r.u || r.hl || r.color))))
-    };
+    return { type: 'p', runs, imgIds, numbered, text: runs.map(r => r.t).join(''), uk: [].concat(...runs.map(r => r.t.split('').map(() => !!r.u))) };
   }
   function readBody(root) {
     const doc = kid(root, 'w:document'); const body = kid(doc || root, 'w:body');
@@ -211,14 +205,14 @@
   const ptext = p => norm(p.text);
   const hasMark = runs => runs.some(r => (r.b || r.u || r.hl || r.color) && r.t.trim() && !/^[A-D][.)]$/.test(r.t.trim()));
   /* Phương án A–D dính liền nhau: "A. coverB. go", "C. Hình thoi.D. Hình thang cân." */
-  const OPT_RE = /(^|[\s.;:) \d￼]|(?<=[a-zà-ỹđ]))\*?([A-D])\.(\*)?(?=\s*\S|\s*$)/g;
+  const OPT_RE = /(^|[\s.;:) \d￼]|(?<=[a-zà-ỹđ]))([A-D])\.(?=\s*\S|\s*$)/g;
   function splitInlineOptions(text, startLetter = 'A') {
     const hits = []; let m; OPT_RE.lastIndex = 0;
-    while ((m = OPT_RE.exec(text))) hits.push({ letter: m[2], pos: m.index + m[1].length, end: m.index + m[0].length, marked: m[0].includes('*') });
+    while ((m = OPT_RE.exec(text))) hits.push({ letter: m[2], pos: m.index + m[1].length, end: m.index + m[0].length });
     const from = 'ABCD'.indexOf(startLetter);
     const ok = hits.length >= 2 && hits.every((h, i) => h.letter === 'ABCD'[from + i]);
     if (!ok) return null;
-    return hits.map((h, i) => ({ text: text.slice(h.end, i + 1 < hits.length ? hits[i + 1].pos : text.length).trim(), letter: h.letter, marked: h.marked }));
+    return hits.map((h, i) => ({ text: text.slice(h.end, i + 1 < hits.length ? hits[i + 1].pos : text.length).trim(), letter: h.letter }));
   }
   /* Đánh dấu đáp án trong dòng chứa nhiều phương án (A. ... B. ... C. ... D. ...): trả về mảng true/false theo từng phương án */
   function inlineMarks(runs, n, startLetter = 'A') {
@@ -294,7 +288,7 @@
         const rest = t.slice(m[0].length);
         const inl = splitInlineOptions(rest);
         open('auto', +m[1], inl ? rest.slice(0, firstOptPos(rest)).trim() : rest);
-        if (inl) { const mk = inlineMarks(b.runs, inl.length) || []; cur.options = inl.map((o, i) => ({ text: o.text, marked: !!mk[i] || !!o.marked })); }
+        if (inl) { const mk = inlineMarks(b.runs, inl.length) || []; cur.options = inl.map((o, i) => ({ text: o.text, marked: !!mk[i] })); }
         if (inBaiTap) { cur.kindLabel = 'baitap'; cur.no = ++lastTuLuan; }
         continue;
       }
@@ -310,9 +304,9 @@
       }
       if (cur.kind === 'mcq' || cur.kind === 'auto') {
         const inl = splitInlineOptions(t, 'ABCD'[cur.options.length] || 'A');
-        if (inl && cur.options.length + inl.length <= 4) { const mk = inlineMarks(b.runs, inl.length, 'ABCD'[cur.options.length] || 'A') || []; inl.forEach((o, i) => cur.options.push({ text: o.text, marked: !!mk[i] || !!o.marked })); continue; }
-        const om = t.match(/^\*?([A-D])[.)](\*)?\s*(.*)$/);
-        if (om && cur.options.length < 4) { cur.options.push({ text: om[3], marked: hasMark(b.runs) || t.startsWith('*') || !!om[2] }); continue; }
+        if (inl && cur.options.length + inl.length <= 4) { const mk = inlineMarks(b.runs, inl.length, 'ABCD'[cur.options.length] || 'A') || []; inl.forEach((o, i) => cur.options.push({ text: o.text, marked: !!mk[i] })); continue; }
+        const om = t.match(/^[A-D][.)]\s*(.*)$/);
+        if (om && cur.options.length < 4) { cur.options.push({ text: om[1], marked: hasMark(b.runs) }); continue; }
         if (cur.options.length >= 4) { flush(); continue; }
         if (cur.kind === 'mcq') { if (!cur.options.length) cur.stem += ' ' + t; continue; }
         cur.stem += ' ' + t; continue;
@@ -448,27 +442,19 @@
   /* ---------- 10b. Bộ đọc chung: đề không có "Phần 1/Phần 2" (Toán, Anh) ---------- */
   function htmlOf(p, a, b) {
     const raw = p.text.replace(/ /g, ' ');
-    let out = '', openU = false, openMark = false;
+    let out = '', open = false;
     for (let i = a; i < b && i < raw.length; i++) {
-      const u = !!(p.uk && p.uk[i]);
-      const mark = !!(p.mk && p.mk[i]);
-      if (u !== openU || mark !== openMark) {
-        if (openMark) out += '</strong>';
-        if (openU) out += '</u>';
-        if (u) out += '<u>';
-        if (mark) out += '<strong class="docx-answer-mark">';
-        openU = u; openMark = mark;
-      }
+      const u = !!p.uk[i];
+      if (u && !open) { out += '<u>'; open = true; }
+      if (!u && open) { out += '</u>'; open = false; }
       const ch = raw[i];
       out += (ch === '⟦' || ch === '⟧') ? ch : ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
-    if (openMark) out += '</strong>';
-    if (openU) out += '</u>';
-    return out.replace(/<\/strong>(\s*)<strong class="docx-answer-mark">/g, '$1')
-      .replace(/<\/u>(\s*)<u>/g, '$1').replace(/\s+/g, ' ').trim();
+    if (open) out += '</u>';
+    return out.replace(/<\/u>(\s*)<u>/g, '$1').replace(/\s+/g, ' ').trim();
   }
   function stripInstr(s) { return s.replace(/\s*\bMark\s+A,\s*B,\s*C\b.*$/i, '').trim(); }
-  const OPT_HIT = /(\*)?([A-D])[.)](\*)?(?=\s|\S|$)/g;
+  const OPT_HIT = /([A-D])[.)](?=\s|\S|$)/g;
   // Tìm các nhãn phương án A–D trong đoạn [start, end). Trả về [{letter, pos, end}] theo thứ tự tăng dần.
   function optionHits(raw, start) {
     const hits = []; let last = -1; let m;
@@ -477,9 +463,9 @@
       const pos = m.index, prev = pos > 0 ? raw[pos - 1] : ' ';
       if (pos < start) continue;
       if (!(pos === start || /[\s.;:,) \d￼…\]\}]|[a-zà-ỹđA-Z]/.test(prev))) continue;
-      const idx = 'ABCD'.indexOf(m[2]);
+      const idx = 'ABCD'.indexOf(m[1]);
       if (idx <= last) continue;
-      last = idx; hits.push({ letter: idx, pos, end: pos + m[0].length, marked: !!(m[1] || m[3]) });
+      last = idx; hits.push({ letter: idx, pos, end: pos + 2 });
     }
     return hits;
   }
@@ -494,7 +480,7 @@
     hits.forEach((h, i) => {
       const stop = i + 1 < hits.length ? hits[i + 1].pos : raw.length;
       const txt = stripInstr(htmlOf(p, h.end, stop));
-      cur.slots[h.letter] = h.marked ? `<strong class="docx-answer-mark">${txt}</strong>` : txt;
+      cur.slots[h.letter] = txt;
     });
     if (hits[0].pos > start) { const pre = htmlOf(p, start, hits[0].pos); if (pre) cur.stem = (cur.stem ? cur.stem + '<br>' : '') + pre; }
     cur.lastSlot = hits[hits.length - 1].letter;
@@ -691,7 +677,7 @@
     <div id="v2ReviewNotice" class="max-w-7xl mx-auto px-4 pt-3">
       <div class="v2-review-note">
         <strong>Chế độ rà soát:</strong> Nội dung trích xuất chưa chắc chắn được giữ nguyên và gắn cảnh báo để giáo viên kiểm tra.
-        Ứng dụng nhận đáp án ghi sau câu theo dạng “Đáp án: B”, dấu * trước phương án đúng, hoặc phương án được in đậm/gạch chân/tô màu; giáo viên cần kiểm tra các câu có cảnh báo.
+        Ứng dụng không tự sửa câu hỏi, không tự điền đáp án và không tự sinh câu hỏi bằng AI.
       </div>
     </div>
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -3313,50 +3299,16 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
   /* ---- Nạp đề .docx theo cấu trúc (ExamReader) ---- */
   const TF_OVERRIDE = Object.freeze({}); // Không áp dụng đáp án ghi cứng giữa các tài liệu.
   const dxText = (s, imgs) => esc(texPlain(s)).replace(/⟦([^⟧]+)⟧/g, (m, rid) => imgs[rid] ? `<img src="${imgs[rid]}" alt="">` : '');
-
-  // Các đề Word do giáo viên tạo có thể ghi đáp án ngay sau từng câu: "Đáp án: B".
-  // Bộ đọc chung trước đây ghép dòng này vào phương án D hoặc bỏ qua; nay đọc riêng trước khi dựng câu hỏi.
-  const answerTextPlain = s => String(s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ').trim();
-  function answerMarker(s) {
-    const t = answerTextPlain(s);
-    const m = t.match(/(?:Đáp\s*án(?:\s*đúng)?|ĐA|Key|Answer|Correct\s*answer)\s*[:：=\-]?\s*([A-D])\b/i);
-    return m ? m[1].toUpperCase() : '';
-  }
-  function stripAnswerMarker(s) {
-    return String(s || '').replace(/(?:<br\s*\/?>|<[^>]*>|\s|&nbsp;)*(?:Đáp\s*án(?:\s*đúng)?|ĐA|Key|Answer|Correct\s*answer)\s*[:：=\-]?\s*[A-D]\b[\s\S]*$/i, '').trim();
-  }
-  function markedOptionIndex(options) {
-    const marked = (options || []).map((o, i) => /<(?:strong|u|mark)\b/i.test(String(o || '')) ? i : -1).filter(i => i >= 0);
-    return marked.length === 1 ? marked[0] : -1;
-  }
-  async function genericKeyHints(buf) {
-    try {
-      const g = await ExamReader.readGenericFile(buf, JSZip);
-      return (g.mcq || []).map((m, i) => ({
-        no: Number(m.num) || i + 1,
-        letter: answerMarker([m.stem, ...(m.options || [])].join(' ')),
-        markedIndex: markedOptionIndex(m.options || [])
-      }));
-    } catch (e) { console.warn('Không đọc được đáp án ghi kèm đề:', e); return []; }
-  }
   async function docxToQuestions(buf) {
     const r = await ExamReader.readQuestionFile(buf, JSZip);
     const imgs = r.imgs, out = [];
     const uid = () => Date.now() + Math.random();
-    const hints = await genericKeyHints(buf);
-    r.mcq.forEach((m, i) => {
-      const hint = (hints[i] && hints[i].letter ? hints[i] : null) || hints.find(h => h.no === Number(m.origNo || m.no) && h.letter) || {};
-      const opts = m.options.map(o => dxText(stripAnswerMarker(o.text), imgs));
-      const marked = m.options.map((o, j) => (o.marked ? j : -1)).filter(j => j >= 0);
-      const markedIdx = marked.length === 1 ? marked[0] : -1;
-      const keyIdx = hint.letter ? 'ABCD'.indexOf(hint.letter) : -1;
-      const correctIndex = keyIdx >= 0 ? keyIdx : markedIdx;
-      const q = { id: uid(), part: 1, no: m.no, type: 'mcq', question: dxText(stripAnswerMarker(m.stem), imgs), options: opts,
-        correctIndex, explanation: '', src: keyIdx >= 0 ? 'key' : markedIdx >= 0 ? 'doc' : '', warn: [],
+    r.mcq.forEach(m => {
+      const opts = m.options.map(o => dxText(o.text, imgs));
+      const marked = m.options.map((o, i) => (o.marked ? i : -1)).filter(i => i >= 0);
+      const q = { id: uid(), part: 1, no: m.no, type: 'mcq', question: dxText(m.stem, imgs), options: opts,
+        correctIndex: marked.length === 1 ? marked[0] : -1, explanation: '', src: marked.length === 1 ? 'doc' : '', warn: [],
         dx: { kind: 'mcq', origNo: m.origNo || m.no } };
-      if (keyIdx >= 0 && markedIdx >= 0 && keyIdx !== markedIdx) q.warn.push('Đáp án ghi bằng chữ khác với phương án được định dạng nổi bật; đang ưu tiên dòng Đáp án.');
       if (opts.length !== 4) q.warn.push(`có ${opts.length} phương án, cần 4`);
       if (q.correctIndex < 0) q.warn.push('Chưa có đáp án');
       out.push(q);
@@ -3385,15 +3337,9 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
     const imgs = g.imgs || {}, out = [];
     const uid = () => Date.now() + Math.random();
     g.mcq.forEach((m, i) => {
-      const letter = answerMarker([m.stem, ...(m.options || [])].join(' '));
-      const rawOpts = (m.options || []).map(stripAnswerMarker);
-      const opts = rawOpts.map(o => genHtml(o, imgs));
-      const keyIdx = letter ? 'ABCD'.indexOf(letter) : -1;
-      const markIdx = markedOptionIndex(rawOpts);
-      const correctIndex = keyIdx >= 0 ? keyIdx : markIdx;
-      const q = { id: uid(), part: 1, no: m.num || i + 1, type: 'mcq', question: genHtml(stripAnswerMarker(m.stem), imgs), options: opts,
-        correctIndex, explanation: '', src: keyIdx >= 0 ? 'key' : markIdx >= 0 ? 'doc' : '',
-        warn: correctIndex >= 0 ? [] : ['Chưa có đáp án'], dx: { kind: 'mcq', origNo: m.num || i + 1 } };
+      const opts = m.options.map(o => genHtml(o, imgs));
+      const q = { id: uid(), part: 1, no: m.num || i + 1, type: 'mcq', question: genHtml(m.stem, imgs), options: opts,
+        correctIndex: -1, explanation: '', src: '', warn: ['Chưa có đáp án'], dx: { kind: 'mcq', origNo: m.num || i + 1 } };
       if (opts.filter(x => x).length < 4) q.warn.push('thiếu phương án, kiểm tra lại đề (có thể là ảnh)');
       out.push(q);
     });
@@ -3446,20 +3392,9 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
       if (n && n.endsWith('.docx')) {
         setDropZoneLoading(true, 'Đang đọc cấu trúc Word (đáp án, công thức, hình)...');
         const dbuf = await readFileAsArrayBuffer(file);
-        let qs = [], dxOk = false, structured = null;
-        try { structured = await docxToQuestions(dbuf); } catch (e) { console.warn('ExamReader cấu trúc:', e); }
-        // Với đề không chia rõ "Phần 1/Phần 2" (như các đề Toán/Tin/Anh đã tạo),
-        // ưu tiên bộ đọc chung: bộ này tách sạch nhãn A-D và nhận đáp án ghi cuối câu.
-        if (structured && structured.explicit && structured.qs.length) { qs = structured.qs; dxOk = true; }
-        if (!dxOk) {
-          try {
-            const g = await genericToQuestions(dbuf);
-            const gm = g.qs.filter(q => q.type === 'mcq').length;
-            const sm = structured ? structured.qs.filter(q => q.type === 'mcq').length : 0;
-            if (gm >= 3 && gm >= sm) { qs = g.qs; dxOk = true; }
-          } catch (e) { console.warn('ExamReader generic:', e); }
-        }
-        if (!dxOk && structured && structured.qs.length) { qs = structured.qs; dxOk = true; }
+        let qs = [], dxOk = false;
+        try { const r = await docxToQuestions(dbuf); if (r.qs.length >= 1 && (r.explicit || r.qs.some(q => q.type === 'mcq' || q.type === 'essay'))) { qs = r.qs; dxOk = true; } } catch (e) { console.warn('ExamReader:', e); }
+        if (!dxOk) { try { const g = await genericToQuestions(dbuf); if (g.qs.filter(q => q.type === 'mcq').length >= 3) { qs = g.qs; dxOk = true; } } catch (e) { console.warn('ExamReader generic:', e); } }
         if (!dxOk) qs = await parseDocx(dbuf);
         setDropZoneLoading(false);
         if (!qs.length) throw new Error('không nhận diện được câu hỏi'); load(qs); return schedAuto();
@@ -4921,7 +4856,7 @@ body.v22-student-mode .v30-teacher-only{display:none!important}
 #v30Companion{position:fixed;z-index:80;right:14px;bottom:10px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;max-width:calc(100vw - 20px)}
 #v30Wrap{position:relative;pointer-events:none}
 #toast{bottom:auto!important;top:84px;right:16px}
-#v30Mascot{display:block;transform:scaleX(-1);width:118px;max-height:230px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 9px 12px rgba(15,23,42,.2));transform-origin:bottom center;animation:v30Breathe 3.8s ease-in-out infinite;pointer-events:auto;cursor:pointer}
+#v30Mascot{display:block;transform:scaleX(-1) translateZ(0);will-change:transform;backface-visibility:hidden;width:110px;max-height:210px;object-fit:contain;object-position:bottom;animation:v30Breathe 4.5s ease-in-out infinite;pointer-events:auto;cursor:pointer}
 #v30Picker{pointer-events:auto;background:#fff;border:2px solid #8b5cf6;border-radius:16px;padding:12px;box-shadow:0 8px 26px rgba(30,41,59,.16)}
 #v30Picker p{font-size:12px;font-weight:800;color:#5b21b6;margin-bottom:8px}
 #v30Picker .row{display:flex;gap:8px}
@@ -4939,7 +4874,7 @@ body:not(.v22-student-mode) #v30Companion{display:none}
 body.v24-in-exam #v30Companion{display:none!important}
 body.v22-student-mode #v30LibBtn,body.v22-student-mode .v30-libpanel{display:none!important}
 #v30Toggle{padding:8px 11px;border-radius:10px;background:#eef2ff;color:#3730a3;font-size:11px;font-weight:800}
-@keyframes v30Breathe{0%,100%{transform:scaleX(-1) translateY(0) rotate(-1deg)}50%{transform:scaleX(-1) translateY(-5px) rotate(1deg)}}
+@keyframes v30Breathe{0%,100%{transform:scaleX(-1) translate3d(0,0,0)}50%{transform:scaleX(-1) translate3d(0,-4px,0)}}
 @media(max-width:600px){#v30Companion{right:6px;bottom:6px}#v30Mascot{width:88px;max-height:175px}#v30Bubble{font-size:11px;padding:10px}#v30Library{padding:12px}}
 @media(prefers-reduced-motion:reduce){#v30Mascot{animation:none;transform:scaleX(-1)}}
 </style>
@@ -6372,15 +6307,33 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     playTone(880, 0.1, 'sine', 0.06, 0);
   }
 
+  let confettiCooldown = false;
+  let confettiClearTimer = null;
+  function stopConfetti() {
+    clearTimeout(confettiClearTimer);
+    try { if (typeof window.confetti === 'function' && typeof window.confetti.reset === 'function') window.confetti.reset(); } catch (_) {}
+  }
   function launchConfetti(score) {
-    if (typeof window.confetti !== 'function') return;
-    if (score >= 8.5) {
-      window.confetti({ particleCount: 90, spread: 75, origin: { y: 0.62 } });
-      setTimeout(() => window.confetti({ particleCount: 70, angle: 60, spread: 60, origin: { x: 0.1, y: 0.65 } }), 250);
-      setTimeout(() => window.confetti({ particleCount: 70, angle: 120, spread: 60, origin: { x: 0.9, y: 0.65 } }), 450);
-    } else if (score >= 7.0) {
-      window.confetti({ particleCount: 65, spread: 68, origin: { y: 0.65 } });
-    }
+    if (confettiCooldown || typeof window.confetti !== 'function') return;
+    if (score < 7.0) return;
+    confettiCooldown = true;
+    stopConfetti();
+    try {
+      window.confetti({
+        particleCount: score >= 8.5 ? 50 : 35,
+        spread: 60,
+        ticks: 100,
+        gravity: 1.35,
+        decay: 0.92,
+        scalar: 0.9,
+        disableForReducedMotion: true,
+        origin: { y: 0.65 }
+      });
+    } catch (_) {}
+    confettiClearTimer = setTimeout(() => {
+      stopConfetti();
+      confettiCooldown = false;
+    }, 2200);
   }
 
   /* ==================== 2. ROLE GATE LOGIC ==================== */
@@ -6927,6 +6880,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         warned2Min = false;
         const badge = $('quizTimerBadge');
         if (badge) badge.classList.remove('v40-timer-urgent');
+        stopConfetti();
+        confettiCooldown = false;
         playPopSound();
         return origLaunch.apply(this, arguments);
       };
@@ -6972,16 +6927,28 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
   }, 1000);
 
-  // Theo dõi thay đổi trong #v30List để tự động gắn lại bộ lọc & badge Khối lớp
+  // Theo dõi thay đổi trong #v30List để tự động gắn lại bộ lọc & badge Khối lớp (có debounce tránh lag)
   function observeLibrary() {
+    let moTimer = null;
     const mo = new MutationObserver(() => {
-      ensureUploadGradeBar();
-      installHooks();
-      if ($('v30Library') && !$('v40GradeFilterWrap')) {
-        renderV40GradeFilter();
-      }
+      if (moTimer) return;
+      moTimer = setTimeout(() => {
+        moTimer = null;
+        ensureUploadGradeBar();
+        if ($('v30Library') && !$('v40GradeFilterWrap')) {
+          renderV40GradeFilter();
+        }
+        if ($('v40UploadGradeBar') && $('v40GradeFilterWrap')) {
+          mo.disconnect();
+        }
+      }, 250);
     });
     mo.observe(document.body, { childList: true, subtree: true });
+    const closeBtn = $('btnCloseQuizModal');
+    if (closeBtn && !closeBtn.__v41) {
+      closeBtn.__v41 = true;
+      closeBtn.addEventListener('click', stopConfetti);
+    }
 
     // Quan sát riêng #v30List khi V3.0 render lại danh sách đề
     const attachListObserver = setInterval(() => {
