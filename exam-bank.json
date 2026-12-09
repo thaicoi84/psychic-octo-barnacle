@@ -1,0 +1,979 @@
+{
+  "format": "thithu-exam-bank",
+  "version": 2,
+  "appName": "Phần mềm thi trắc nghiệm",
+  "exportedAt": "2026-12-09T03:36:26.864Z",
+  "examCount": 1,
+  "exams": [
+    {
+      "id": "e1796787385783",
+      "name": "De_da_boc_tach_danh_dau_dap_an",
+      "t": 1796787385783,
+      "n": 66,
+      "questions": [
+        {
+          "id": 1796787385756.045,
+          "part": 1,
+          "no": 1,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 5)<br>A ____............... is a large thick bag for sleeping in, especially when you are camping.",
+          "options": [
+            "sleeping bag",
+            "bag sleeping",
+            "sleepy bag",
+            "bag sleepy Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385757.098,
+          "part": 1,
+          "no": 2,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 6)<br>What time __.....___ she __.....___ lunch?",
+          "options": [
+            "do/ have",
+            "do/ has",
+            "does/ has",
+            "does/ have Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385758.6692,
+          "part": 1,
+          "no": 3,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 7)<br>The air in this city is _......____ with exhaust fume from vehicles.",
+          "options": [
+            "narrow",
+            "exciting",
+            "clean",
+            "polluted Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385758.8774,
+          "part": 1,
+          "no": 4,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 8)<br>Go straight on. Take the second ;……………._ on the left. The museum is on your right.",
+          "options": [
+            "end",
+            "turning",
+            "crossing",
+            "turn Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385758.725,
+          "part": 1,
+          "no": 5,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 9)<br>He doesn’t understand English. He should __........___ English more.",
+          "options": [
+            "studies",
+            "study",
+            "studying",
+            "to study Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385758.8513,
+          "part": 1,
+          "no": 6,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 10)<br>I’m angry because my neighbor plays music _____ every night.",
+          "options": [
+            "heavy",
+            "high",
+            "loud",
+            "big Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385758.5186,
+          "part": 1,
+          "no": 7,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 11)<br>Mary is a __.........___ student. She can make a lot of toys with papers for her friends.",
+          "options": [
+            "talkative",
+            "shy",
+            "creative",
+            "bossy Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385758.595,
+          "part": 1,
+          "no": 8,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 12)<br>My mother is ___.............../__ the house with many bright lights.",
+          "options": [
+            "cleaning",
+            "decorating",
+            "tidying",
+            "putting Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385759.2195,
+          "part": 1,
+          "no": 9,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 13)<br>There are some English exercises tomorrow, so I _____ do them.",
+          "options": [
+            "must",
+            "mustn’t to",
+            "must to",
+            "mustn’t Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385759.0215,
+          "part": 1,
+          "no": 10,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 14)<br>You must remember to bring a…... It’s very useful when you go into a cave because it’s very dark there.",
+          "options": [
+            "torch",
+            "scissors",
+            "clock",
+            "compass Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385759.6277,
+          "part": 1,
+          "no": 11,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 20)<br>My brother loves eating tasty meals very much.",
+          "options": [
+            "A. delicious",
+            "B.is bored with",
+            "C. hates",
+            "D.dislikes Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385759.278,
+          "part": 1,
+          "no": 12,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 45)<br>Living in a city is noisier than living in a countryside. → Living in a countryside ….………………………………………………………………………… <br>V. Choose the correct word A, B, or C for each of the gaps to complete the following text. Physical activity is the (26) _________obvious benefit of sports participation. Children often spend too much time watching television or (27) _________ video games. But sports practices and games provide an opportunity for exercise that can help keep kids in shape and <br>(28) _________. Sports participation can help children develop social skills that will benefit them<br>(29) _________ their entire lives. They learn to interact not only with other children their age, (30) also with older individuals in their coaches and sports officials. Kids learn leadership skills, team-building skills and communication skills that will help them in school, their future <br>(31) _________ and personal relationships.",
+          "options": [
+            "more",
+            "much",
+            "most",
+            "least Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385759.3945,
+          "part": 1,
+          "no": 13,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 26)<br>According to experts, children ________.",
+          "options": [
+            "shouldn't learn foreign languages",
+            "should learn two foreign languages",
+            "shouldn't learn more than two foreign languages",
+            "should learn just one foreign language Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385759.7869,
+          "part": 1,
+          "no": 14,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 27)<br>What does the word \"they\" in bold refer to?",
+          "options": [
+            "children",
+            "cultures",
+            "languages",
+            "experts Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385760.9846,
+          "part": 1,
+          "no": 15,
+          "warn": [
+            "Chưa có đáp án đánh dấu",
+            "Chỉ nhận 3 phương án"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 28)<br>Children should learn _________. . two foreign languages which are the same",
+          "options": [
+            "two foreign languages which are completely different from one another",
+            "all other options are correct",
+            "",
+            "one language Cần rà soát: có 2 phương án, cần 4; Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385760.5266,
+          "part": 1,
+          "no": 16,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 29)<br>Which of the following is not true?",
+          "options": [
+            "Learn foreign languages is good for children.",
+            "Children should start to learn foreign languages from the age of about six.",
+            "Children should start to learn foreign languages early.",
+            "Children should start to learn foreign languages late. Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385760.2058,
+          "part": 1,
+          "no": 17,
+          "warn": [
+            "Chưa có đáp án đánh dấu"
+          ],
+          "type": "mcq",
+          "question": "(số gốc: 30)<br>According to the experts, when should children begin exploring a new language?",
+          "options": [
+            "as early as possible",
+            "about six years old",
+            "not mentioned",
+            "about seven years old Cần rà soát: Chưa có đáp án"
+          ],
+          "correctIndex": -1,
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385760.1965,
+          "part": 1,
+          "no": 18,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 1)<br>She is ill, so she __________ see the doctor.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385760.107,
+          "part": 1,
+          "no": 19,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 2)<br>It is raining. You __________ take your umbrella.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385760.4426,
+          "part": 1,
+          "no": 20,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 3)<br>You __________ throw litter on the stairs.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.2415,
+          "part": 1,
+          "no": 21,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 4)<br>This is a secret. You __________ tell anybody.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.969,
+          "part": 1,
+          "no": 22,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 5)<br>You __________ make noise in the library. Ex 8.Write sentences with must ormustn’t, using the words given in brackets.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.4385,
+          "part": 1,
+          "no": 23,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 1)<br>It is raining heavily. (you/ wear your raincoat) You must wear your raincoat.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.0012,
+          "part": 1,
+          "no": 24,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 2)<br>Jane is not feeling well. (she/ go to the doctor)<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.7913,
+          "part": 1,
+          "no": 25,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 3)<br>The baby is sleeping. (you/ shout)<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.899,
+          "part": 1,
+          "no": 26,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 4)<br>This is a secret. (you/ tell the others)<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.0068,
+          "part": 1,
+          "no": 27,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 5)<br>The sign says ‘NO PARKING’ (we/ park here) Ex 9.Fill in the blanks with a, an, some or any.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.8699,
+          "part": 1,
+          "no": 28,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 1)<br>Have you got __________ potatoes?<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.519,
+          "part": 1,
+          "no": 29,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 2)<br>I’d like __________bread, and __________piece of cheese, please.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.5898,
+          "part": 1,
+          "no": 30,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 3)<br>For breakfast, I have __________ham sandwich and __________orange juice.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385761.9255,
+          "part": 1,
+          "no": 31,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 4)<br>Here are __________ cereals, but there isn’t __________ milk.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.881,
+          "part": 1,
+          "no": 32,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 5)<br>Would you like __________ beer or would you prefer __________ bottle of Coke?<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.9202,
+          "part": 1,
+          "no": 33,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 6)<br>Is there __________ rice left? ~ I’m afraid there isn’t __________ rice left, but youcan have __________noodles instead.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.8801,
+          "part": 1,
+          "no": 34,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 7)<br>There aren’t __________ bananas, but there is __________ apple and __________ grapes.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.7915,
+          "part": 1,
+          "no": 35,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 8)<br>I want __________ jam and __________ butter for my toast.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.685,
+          "part": 1,
+          "no": 36,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 9)<br>Can I have __________ sausages and__________omelette with fries on the side, please?<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.0535,
+          "part": 1,
+          "no": 37,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 10)<br>My father always has __________biscuit and __________cup of tea at bedtime.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.0774,
+          "part": 1,
+          "no": 38,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 15)<br>We _____ get up early to be at the campsite in time. (A. can/B./must/C. mustn't)<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.4648,
+          "part": 1,
+          "no": 39,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 16)<br>_______the second turning _________ the right.(A. Take – in /B. Take – on/C. Get – in)<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.5693,
+          "part": 1,
+          "no": 40,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 17)<br>Linh is ( A. prettier /B . more pretty /C. prettyer ) than her sister<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.9321,
+          "part": 1,
+          "no": 41,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 18)<br>You shouldn’t_________ things on the first day of Tet.( A. make/B. hang/C. break) 19.I have ( A.many/B.much/C.any) books and pens . II.Mark the letter A, B, C, or D on your answer sheet to indicate the word(s) CLOSEST in meaning.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.084,
+          "part": 1,
+          "no": 42,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 31)<br>There are some apple juice and some lemonade. Which one do you prefer?<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.885,
+          "part": 1,
+          "no": 43,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 32)<br>I would like to give my sister some advices on some dishes she should try in Da Nang city.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.5464,
+          "part": 1,
+          "no": 44,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 33)<br>My parents always tells us to keep quiet in a public place.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.5813,
+          "part": 1,
+          "no": 45,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 34)<br>How many bread do you want?<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.9133,
+          "part": 1,
+          "no": 46,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 35)<br>Children should to do morning exercises to stay healthy. VI: Complete the second sentence so that it has the similar meaning to the first one.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385762.0088,
+          "part": 1,
+          "no": 47,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 36)<br>It is good if we can use less plastic bags. -> We should …………………………………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.751,
+          "part": 1,
+          "no": 48,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 37)<br>Peter thinks reading books is more boring than watching movies. -> Peter thinks watching ……………………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.3765,
+          "part": 1,
+          "no": 49,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 38)<br>There are twenty-five classrooms in our school. -> Our school has ……………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.9607,
+          "part": 1,
+          "no": 50,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 39)<br>It is wrong of students to copy others’ answers during examinations. -> Students must ……………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.3337,
+          "part": 1,
+          "no": 51,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 40)<br>My neighbourhood is noisier than yours. -> Your neighbourhood …………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.183,
+          "part": 1,
+          "no": 52,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 41)<br>Lan is taller than Ba. → Ba …….……………………………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.2031,
+          "part": 1,
+          "no": 53,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 42)<br>We have no oil left in the kitchen. → There aren’t …….……………………………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.5479,
+          "part": 1,
+          "no": 54,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 43)<br>It is not a good idea to stay up late watching TV. → You shouldn’t…..………………………………………………………………………………………….<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.1975,
+          "part": 1,
+          "no": 55,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 44)<br>It is good to finish your homework after school. → You should…………………………………………………………………………………………<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.845,
+          "part": 1,
+          "no": 56,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 32)<br>The writer often enjoys watching TV.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.2998,
+          "part": 1,
+          "no": 57,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 33)<br>It is hard to watch TV for relaxation.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.8977,
+          "part": 1,
+          "no": 58,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 34)<br>Documentaries and news programmes are often outdated.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.2568,
+          "part": 1,
+          "no": 59,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 35)<br>All reality shows must involve famous people.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.4966,
+          "part": 1,
+          "no": 60,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 36)<br>Viewers can make a decision of who can stay in Big brother. VII: Read the passage then choose the best answer (A, B, C or D) to each question. Experts think that it is a good idea for children to learn not just one, but two foreign languages. They say that learning two foreign languages develops children's minds and increases their knowledge of other culture. The experts also believe that the two foreign languages children learn should be completely different from one another, for example, English and Chinese, or French and Japanese. In addition, they say that children should start to learn foreign languages as early as possible, from the age of about six.<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.535,
+          "part": 1,
+          "no": 61,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 1)<br>We /have /many / school things /our school bags……………………………………………..<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.4768,
+          "part": 1,
+          "no": 62,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 2)<br>she/have /any/brother /or /sister ?..................................................................................................<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.9287,
+          "part": 1,
+          "no": 63,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 3)<br>There/not/any / water /bottle……………………………………………………………………..<br>Cần rà soát: Chưa có đáp án mẫu",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.2688,
+          "part": 1,
+          "no": 64,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "(số gốc: 4)<br>My neighbourhood / noisy/ your neighbourhood……………………………………………… <br>XI.WRITING",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.1077,
+          "part": 1,
+          "no": 1,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "Write a short passage ( 50-60 words ) about your neighbourhood using words given",
+          "explanation": "",
+          "src": ""
+        },
+        {
+          "id": 1796787385763.0059,
+          "part": 1,
+          "no": 2,
+          "warn": [
+            "Chưa có đáp án mẫu"
+          ],
+          "type": "essay",
+          "kind": "essay",
+          "question": "Write a short passage (50-60 words ) about a tourist attraction in Viet nam using words given.",
+          "explanation": "",
+          "src": ""
+        }
+      ],
+      "subject": "Chưa phân loại"
+    }
+  ]
+}
