@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.1-k12-smooth-perf">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="4.2-k12-confetti-fixed">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -6309,31 +6309,54 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   let confettiCooldown = false;
   let confettiClearTimer = null;
+  let modalConfettiInstance = null;
+
+  function getModalConfetti() {
+    if (typeof window.confetti !== 'function') return null;
+    const modal = $('interactiveQuizModal');
+    if (!modal) return window.confetti;
+    let cv = $('v42ConfettiCanvas');
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.id = 'v42ConfettiCanvas';
+      cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+      modal.appendChild(cv);
+      modalConfettiInstance = window.confetti.create(cv, { resize: true, useWorker: false });
+    }
+    return modalConfettiInstance || window.confetti;
+  }
+
   function stopConfetti() {
     clearTimeout(confettiClearTimer);
-    try { if (typeof window.confetti === 'function' && typeof window.confetti.reset === 'function') window.confetti.reset(); } catch (_) {}
+    try {
+      if (modalConfettiInstance && typeof modalConfettiInstance.reset === 'function') modalConfettiInstance.reset();
+      if (typeof window.confetti === 'function' && typeof window.confetti.reset === 'function') window.confetti.reset();
+    } catch (_) {}
   }
+
   function launchConfetti(score) {
     if (confettiCooldown || typeof window.confetti !== 'function') return;
-    if (score < 7.0) return;
+    if (score < 5.0) return;
     confettiCooldown = true;
     stopConfetti();
+    const fire = getModalConfetti();
+    if (!fire) { confettiCooldown = false; return; }
     try {
-      window.confetti({
-        particleCount: score >= 8.5 ? 50 : 35,
-        spread: 60,
-        ticks: 100,
-        gravity: 1.35,
+      fire({
+        particleCount: score >= 8.0 ? 55 : 35,
+        spread: 65,
+        ticks: 110,
+        gravity: 1.25,
         decay: 0.92,
-        scalar: 0.9,
+        scalar: 0.95,
         disableForReducedMotion: true,
-        origin: { y: 0.65 }
+        origin: { y: 0.62 }
       });
     } catch (_) {}
     confettiClearTimer = setTimeout(() => {
       stopConfetti();
       confettiCooldown = false;
-    }, 2200);
+    }, 2400);
   }
 
   /* ==================== 2. ROLE GATE LOGIC ==================== */
@@ -6896,7 +6919,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const res = origSub.apply(this, arguments);
         setTimeout(() => {
           const scoreVal = Number(quizState && quizState.activeSet && quizState.activeSet.score);
-          if (Number.isFinite(scoreVal) && scoreVal >= 7.0) {
+          if (Number.isFinite(scoreVal) && scoreVal >= 5.0) {
             playSuccessFanfare();
             launchConfetti(scoreVal);
           } else {
