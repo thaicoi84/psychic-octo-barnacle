@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.2-k12-confetti-fixed">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="4.6-k12-cloud-leaderboard">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -5838,7 +5838,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!own.length){notify('Chưa tìm thấy đề đã lưu trên trình duyệt này. Hãy nạp file Word/PDF, chờ bóc tách và kiểm tra mục Kho đề trước.','warning');return;}
       const map=subjectMap();
       const exams=own.map((e,i)=>({...e,id:String(e.id||'teacher_exam_'+i),name:String(e.name||'Đề thi '+(i+1)),t:Number(e.t)||Date.now(),n:Number(e.n)||e.questions.length,subject:SUBJECTS.includes(map[e.id])?map[e.id]:inferSubject(e)}));
-      const pack={format:FORMAT,version:2,appName:'Phần mềm thi trắc nghiệm',exportedAt:new Date().toISOString(),examCount:exams.length,exams};
+      const lbUrl=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();const pack={format:FORMAT,version:2,appName:'Phần mềm thi trắc nghiệm',exportedAt:new Date().toISOString(),examCount:exams.length,leaderboardUrl:lbUrl,exams};
       downloadJson(pack);
       const msg='Đã tạo exam-bank.json gồm '+exams.length+' đề. Lưu file này vào đúng thư mục chứa index.html, thay file cũ, rồi tải LÊN TOÀN BỘ thư mục website Netlify.';
       setStatus(msg);notify(msg,'success');
@@ -5855,7 +5855,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!res.ok)throw new Error('Netlify trả về HTTP '+res.status+'.');
       const pack=await res.json();
       if(!pack||pack.format!==FORMAT||!Array.isArray(pack.exams))throw new Error('File exam-bank.json sai định dạng. Hãy dùng file được xuất từ nút “Xuất kho đề cho học sinh”.');
-      const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
+      if(typeof pack.leaderboardUrl==='string'&&pack.leaderboardUrl.trim().startsWith('http')){try{localStorage.setItem('thithu_cloud_leaderboard_url_v1',pack.leaderboardUrl.trim());window.dispatchEvent(new CustomEvent('thithu:cloud-url-updated'));}catch(_){}}const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
       const sig=signature(pack),now=await allExams(),prev=now.filter(e=>e&&e.sharedSource===SOURCE);
       if(localStorage.getItem(SIG_KEY)===sig&&prev.length===valid.length){const m='Đã có '+valid.length+' đề của giáo viên trên thiết bị này. Không có bản cập nhật mới.';setStatus(m);if(!silent)notify(m,'success');return;}
       const map=subjectMap();prev.forEach(e=>delete map[e.id]);
@@ -7003,6 +7003,1334 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+</script>
+
+<!-- ==================== V4.5: STUDENT PROFILE, SUBJECT LEADERBOARD, 6 SVG COMPANIONS WITH VOICE, AUDIO LEVEL-UP ==================== -->
+<style id="v45-student-hub-style">
+  /* Tắt hẳn nhân vật PNG cũ gây giật lag */
+  #v30Companion { display: none !important; }
+
+  /* 1. Modal Khai báo / Đổi học sinh */
+  #v45ProfileModal {
+    position: fixed; inset: 0; z-index: 260;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  #v45ProfileModal.v45-open { display: flex; }
+  .v45-modal-box {
+    width: 100%; max-width: 460px;
+    background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+    border: 3px solid #bae6fd;
+    border-radius: 28px;
+    padding: 26px 24px;
+    box-shadow: 0 24px 55px rgba(14, 116, 144, 0.25);
+    animation: v45PopIn 0.25s cubic-bezier(.2,.85,.3,1);
+  }
+  @keyframes v45PopIn {
+    from { opacity: 0; transform: scale(0.94) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  /* 2. Góc học tập sinh động & Bảng thành tích / Xếp hạng */
+  #v25StudentHome {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(circle at 90% 15%, rgba(254, 240, 138, 0.32) 0%, transparent 42%),
+                radial-gradient(circle at 12% 88%, rgba(167, 243, 208, 0.25) 0%, transparent 45%),
+                linear-gradient(118deg, #0284c7 0%, #2563eb 52%, #0d9488 100%) !important;
+    border: 2px solid rgba(255,255,255,0.45);
+    border-radius: 28px !important;
+    padding: 22px 24px !important;
+  }
+  #v45DashboardPanels {
+    display: none;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin: 0 0 18px;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  body.v22-student-mode #v45DashboardPanels { display: grid; }
+  @media (min-width: 960px) {
+    #v45DashboardPanels { grid-template-columns: 1fr 1fr; }
+  }
+  .v45-card {
+    background: #ffffff;
+    border: 2px solid #e0f2fe;
+    border-radius: 24px;
+    padding: 18px;
+    box-shadow: 0 10px 26px rgba(14, 165, 233, 0.08);
+  }
+  .v45-card-title {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .v45-card-title h3 {
+    font-size: 16px; font-weight: 900; color: #0c4a6e;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .v45-rank-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 16px;
+    background: #f8fafc; border: 1.5px solid #e2e8f0;
+    margin-bottom: 8px; transition: transform 0.15s ease;
+  }
+  .v45-rank-row:hover { transform: translateX(2px); }
+  .v45-rank-row.is-me {
+    background: linear-gradient(90deg, #eff6ff 0%, #ecfeff 100%);
+    border-color: #38bdf8;
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.14);
+  }
+  .v45-medal {
+    width: 32px; height: 32px; border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 15px; flex-shrink: 0;
+    background: #e2e8f0; color: #334155;
+  }
+  .v45-medal.m1 { background: #fef08a; color: #854d0e; }
+  .v45-medal.m2 { background: #e2e8f0; color: #475569; }
+  .v45-medal.m3 { background: #fed7aa; color: #9a3412; }
+  .v45-bar-bg { height: 7px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin-top: 5px; }
+  .v45-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0ea5e9, #10b981); }
+
+  /* 3. Nhân vật đồng hành SVG siêu nhẹ (#v45Companion) */
+  #v45Companion {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 220;
+    display: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  body.v22-student-mode #v45Companion { display: flex; }
+  #v45CompanionBubble {
+    pointer-events: auto;
+    width: min(290px, calc(100vw - 32px));
+    background: #ffffff;
+    border: 2.5px solid #38bdf8;
+    border-radius: 20px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 28px rgba(14, 116, 144, 0.2);
+    font-size: 13px; line-height: 1.5; color: #1e293b;
+    position: relative;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  #v45CompanionBubble.v45-hidden {
+    display: none;
+  }
+  #v45CompanionBubble::after {
+    content: ""; position: absolute; right: 26px; bottom: -9px;
+    width: 14px; height: 14px; background: #ffffff;
+    border-right: 2.5px solid #38bdf8; border-bottom: 2.5px solid #38bdf8;
+    transform: rotate(45deg);
+  }
+  #v45AvatarBtn {
+    pointer-events: auto;
+    width: 74px; height: 74px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%);
+    border: 3px solid #38bdf8;
+    box-shadow: 0 10px 24px rgba(14, 165, 233, 0.28);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 6px;
+    will-change: transform;
+    transition: transform 0.16s ease;
+  }
+  #v45AvatarBtn:hover { transform: translateY(-3px) scale(1.04); }
+  #v45AvatarBtn svg { width: 100%; height: 100%; display: block; }
+  body.v24-in-exam #v45AvatarBtn { width: 54px; height: 54px; border-radius: 999px; }
+  .v45-comp-controls {
+    pointer-events: auto;
+    display: flex; gap: 6px; align-items: center;
+  }
+  .v45-mini-btn {
+    padding: 5px 9px; border-radius: 999px;
+    background: #ffffff; border: 1.5px solid #bae6fd;
+    color: #0369a1; font-size: 11px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 4px 10px rgba(15,23,42,0.08);
+  }
+  .v45-mini-btn:hover { background: #e0f2fe; }
+
+  /* Modal chọn nhân vật đồng hành */
+  #v45CompanionModal {
+    position: fixed; inset: 0; z-index: 265;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  #v45CompanionModal.v45-open { display: flex; }
+  .v45-char-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0;
+  }
+  .v45-char-item {
+    border: 2px solid #e2e8f0; border-radius: 18px; padding: 10px 6px;
+    background: #f8fafc; cursor: pointer; text-align: center;
+    transition: all 0.15s ease;
+  }
+  .v45-char-item:hover { border-color: #38bdf8; background: #f0f9ff; }
+  .v45-char-item.selected {
+    border-color: #0284c7; background: #e0f2fe;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+  }
+  .v45-char-item svg { width: 54px; height: 54px; margin: 0 auto 4px; display: block; }
+
+  /* Banner thăng hạng sao */
+  .v45-levelup-banner {
+    background: linear-gradient(120deg, #fef08a 0%, #fde047 45%, #fbbf24 100%);
+    border: 2.5px solid #d97706;
+    border-radius: 22px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+    color: #78350f;
+    text-align: center;
+    box-shadow: 0 12px 28px rgba(217, 119, 6, 0.25);
+    animation: v45PopIn 0.35s ease;
+  }
+</style>
+
+<!-- MODAL KHAI BÁO TÊN HỌC SINH -->
+<div id="v45ProfileModal" role="dialog" aria-modal="true" aria-label="Khai báo thông tin học sinh">
+  <div class="v45-modal-box">
+    <div class="text-center mb-4">
+      <div class="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-sky-200 mx-auto flex items-center justify-center text-3xl mb-2">🌟</div>
+      <h2 class="text-xl font-black text-sky-900">Chào bạn nhỏ! Bạn tên là gì?</h2>
+      <p class="text-xs text-slate-600 font-semibold mt-1">Nhập tên 1 lần để lưu vào bảng xếp hạng và nhận lời cổ vũ riêng nhé!</p>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label for="v45StudentNameInput" class="block text-xs font-extrabold text-slate-700 mb-1">Họ và tên (hoặc Biệt danh của em) *</label>
+        <input id="v45StudentNameInput" type="text" maxlength="40" placeholder="Ví dụ: Minh Anh, Gia Bảo..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
+      </div>
+      <div>
+        <label for="v45StudentClassInput" class="block text-xs font-extrabold text-slate-700 mb-1">Lớp / Khối (không bắt buộc)</label>
+        <input id="v45StudentClassInput" type="text" maxlength="20" placeholder="Ví dụ: Lớp 6A1, Lớp 5B..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 outline-none text-sm font-bold text-slate-800 bg-white">
+      </div>
+      <div id="v45SavedStudentsWrap" class="hidden pt-1">
+        <div class="text-[11px] font-extrabold text-slate-500 mb-1.5">Hoặc chọn nhanh bạn đã học trên máy này:</div>
+        <div id="v45SavedStudentsList" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <button id="v45SaveProfileBtn" type="button" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm border-b-4 border-sky-700 active:translate-y-0.5 transition mt-2">
+        Bắt đầu học ngay 🚀
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CHỌN NHÂN VẬT ĐỒNG HÀNH & ĐẶT TÊN -->
+<div id="v45CompanionModal" role="dialog" aria-modal="true" aria-label="Chọn nhân vật đồng hành">
+  <div class="v45-modal-box" style="max-width:500px">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="text-lg font-black text-sky-900">✨ Chọn bạn đồng hành của em</h3>
+      <button type="button" id="v45CloseCompModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">×</button>
+    </div>
+    <p class="text-xs text-slate-500 font-semibold">Chọn nhân vật yêu thích, đặt tên và chọn giọng nói cổ vũ nhé!</p>
+    <div id="v45CharGrid" class="v45-char-grid"></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Đặt tên cho nhân vật:</label>
+        <input id="v45CompNameInput" type="text" maxlength="20" placeholder="VD: Bông, Milo, Bi..." class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 outline-none focus:border-sky-500">
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Giọng đọc cổ vũ:</label>
+        <select id="v45CompVoiceSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
+          <option value="child">🧒 Giọng trẻ em tươi vui</option>
+          <option value="female">👧 Giọng nữ dịu dàng</option>
+          <option value="male">👦 Giọng nam năng động</option>
+        </select>
+      </div>
+    </div>
+    <div class="flex gap-2 mt-4">
+      <button type="button" id="v45TestVoiceBtn" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black">🔊 Nghe thử</button>
+      <button type="button" id="v45SaveCompBtn" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black border-b-4 border-sky-700">Lưu bạn đồng hành</button>
+    </div>
+  </div>
+</div>
+
+<!-- NHÂN VẬT ĐỒNG HÀNH SVG SIÊU NHẸ -->
+<div id="v45Companion">
+  <div id="v45CompanionBubble" class="v45-hidden">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <strong id="v45BubbleName" class="text-sky-700 text-xs font-black">MILO · BẠN ĐỒNG HÀNH</strong>
+      <button type="button" id="v45HideBubbleBtn" class="text-slate-400 hover:text-slate-700 font-black text-sm leading-none">×</button>
+    </div>
+    <div id="v45BubbleMsg" class="font-bold text-slate-700"></div>
+  </div>
+  <div class="v45-comp-controls">
+    <button type="button" id="v45VoiceToggleBtn" class="v45-mini-btn" title="Bật/tắt giọng nói cổ vũ">🔊 Tiếng: Bật</button>
+    <button type="button" id="v45OpenCompPickerBtn" class="v45-mini-btn" title="Đổi nhân vật & đặt tên">🎨 Đổi bạn</button>
+  </div>
+  <button type="button" id="v45AvatarBtn" title="Bấm để nghe lời cổ vũ"></button>
+</div>
+
+<script id="v45-student-hub-script">
+(function () {
+  'use strict';
+
+  const PROFILE_KEY = 'thithu_current_student_v1';
+  const STUDENTS_LIST_KEY = 'thithu_students_directory_v1';
+  const LEADERBOARD_KEY = 'thithu_leaderboard_records_v1';
+  const COMP_KEY = 'thithu_companion_config_v1';
+  const VOICE_ON_KEY = 'thithu_companion_voice_on_v1';
+  const STAR_KEY = 'thithu_student_star_rewards_v1';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const readJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+
+  /* ==================== 1. 6 NHÂN VẬT SVG VECTOR SIÊU NHẸ ==================== */
+  const CHARACTERS = [
+    {
+      id: 'girl', label: 'Bé Gái', defaultName: 'Mây', defaultVoice: 'female',
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#fce7f3"/><circle cx="24" cy="40" r="13" fill="#7c2d12"/><circle cx="76" cy="40" r="13" fill="#7c2d12"/><circle cx="50" cy="54" r="28" fill="#fed7aa"/><path d="M22 48 Q50 18 78 48 Q74 24 50 22 Q26 24 22 48Z" fill="#7c2d12"/><circle cx="39" cy="54" r="4" fill="#1e293b"/><circle cx="61" cy="54" r="4" fill="#1e293b"/><circle cx="40.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="62.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="32" cy="61" r="4.5" fill="#fda4af" opacity=".7"/><circle cx="68" cy="61" r="4.5" fill="#fda4af" opacity=".7"/><path d="M42 64 Q50 72 58 64" stroke="#be123c" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'boy', label: 'Bé Trai', defaultName: 'Minh', defaultVoice: 'male',
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#dbeafe"/><circle cx="50" cy="55" r="28" fill="#fed7aa"/><path d="M21 48 Q26 20 52 22 Q78 22 79 48 Q66 36 50 38 Q34 36 21 48Z" fill="#1e293b"/><circle cx="39" cy="54" r="4" fill="#0f172a"/><circle cx="61" cy="54" r="4" fill="#0f172a"/><circle cx="40.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="62.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="32" cy="61" r="4" fill="#fca5a5" opacity=".6"/><circle cx="68" cy="61" r="4" fill="#fca5a5" opacity=".6"/><path d="M41 65 Q50 73 59 65" stroke="#0369a1" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'fox', label: 'Cáo Con', defaultName: 'Milo', defaultVoice: 'child',
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#ffedd5"/><polygon points="22,44 26,14 46,32" fill="#ea580c"/><polygon points="78,44 74,14 54,32" fill="#ea580c"/><polygon points="26,40 29,22 41,33" fill="#fed7aa"/><polygon points="74,40 71,22 59,33" fill="#fed7aa"/><ellipse cx="50" cy="58" rx="30" ry="25" fill="#f97316"/><path d="M22 60 Q50 52 78 60 Q72 82 50 84 Q28 82 22 60Z" fill="#fff7ed"/><circle cx="38" cy="54" r="4" fill="#1e293b"/><circle cx="62" cy="54" r="4" fill="#1e293b"/><circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/><ellipse cx="50" cy="63" rx="4.5" ry="3" fill="#1e293b"/><path d="M43 70 Q50 75 57 70" stroke="#9a3412" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'cat', label: 'Mèo Sao', defaultName: 'Bông', defaultVoice: 'female',
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#e0f2fe"/><polygon points="24,44 28,18 46,34" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><polygon points="76,44 72,18 54,34" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><ellipse cx="50" cy="57" rx="29" ry="25" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><circle cx="38" cy="54" r="4" fill="#0f172a"/><circle cx="62" cy="54" r="4" fill="#0f172a"/><circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/><polygon points="46,61 54,61 50,65" fill="#f472b6"/><path d="M42 69 Q50 74 58 69" stroke="#ec4899" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="31" cy="60" r="4" fill="#fbcfe8"/><circle cx="69" cy="60" r="4" fill="#fbcfe8"/></svg>`
+    },
+    {
+      id: 'robot', label: 'Robot Bi', defaultName: 'Bi', defaultVoice: 'male',
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#e0e7ff"/><line x1="50" y1="16" x2="50" y2="28" stroke="#4f46e5" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="14" r="5" fill="#f59e0b"/><rect x="22" y="28" width="56" height="48" rx="16" fill="#6366f1"/><rect x="30" y="38" width="40" height="22" rx="9" fill="#0f172a"/><circle cx="41" cy="49" r="5" fill="#38bdf8"/><circle cx="59" cy="49" r="5" fill="#38bdf8"/><path d="M40 67 Q50 73 60 67" stroke="#fde047" stroke-width="3.2" fill="none" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'owl', label: 'Cú Học Giả', defaultName: 'Bác Cú', defaultVoice: 'male',
+      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#fef3c7"/><ellipse cx="50" cy="56" rx="28" ry="27" fill="#92400e"/><circle cx="39" cy="50" r="11" fill="#fef3c7"/><circle cx="61" cy="50" r="11" fill="#fef3c7"/><circle cx="39" cy="50" r="5" fill="#1e293b"/><circle cx="61" cy="50" r="5" fill="#1e293b"/><circle cx="41" cy="48" r="1.8" fill="#fff"/><circle cx="63" cy="48" r="1.8" fill="#fff"/><polygon points="45,58 55,58 50,67" fill="#f59e0b"/><polygon points="24,28 50,18 76,28 50,36" fill="#1e3a8a"/></svg>`
+    }
+  ];
+
+  function getCompConfig() {
+    const saved = readJSON(COMP_KEY, null);
+    if (saved && CHARACTERS.some(c => c.id === saved.charId)) return saved;
+    return { charId: 'fox', name: 'Milo', voice: 'child' };
+  }
+  function saveCompConfig(cfg) { writeJSON(COMP_KEY, cfg); }
+  function isVoiceOn() { return localStorage.getItem(VOICE_ON_KEY) !== '0'; }
+  function setVoiceOn(v) { try { localStorage.setItem(VOICE_ON_KEY, v ? '1' : '0'); } catch (_) {} }
+
+  /* ==================== 2. GIỌNG NÓI CỔ VŨ (WEB SPEECH API) & NHẠC CHÚC MỪNG ==================== */
+  let audioCtx = null;
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (_) { return null; }
+  }
+
+  function playNote(freq, dur, delay, vol = 0.1, type = 'triangle') {
+    const ctx = unlockAudio();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = ctx.currentTime + (delay || 0);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+    } catch (_) {}
+  }
+
+  function playVictoryMusic() {
+    // Fanfare vui tươi khi đạt điểm cao
+    const notes = [
+      [523.25, 0.13, 0.00],
+      [659.25, 0.13, 0.11],
+      [783.99, 0.14, 0.22],
+      [1046.5, 0.22, 0.34],
+      [783.99, 0.12, 0.54],
+      [1046.5, 0.42, 0.65]
+    ];
+    notes.forEach(([f, d, dl]) => playNote(f, d, dl, 0.11, 'triangle'));
+  }
+
+  function playLevelUpMusic() {
+    // Nhạc thăng hạng sao rộn ràng
+    const notes = [
+      [587.33, 0.11, 0.00],
+      [739.99, 0.11, 0.09],
+      [880.00, 0.11, 0.18],
+      [1174.66, 0.16, 0.27],
+      [1479.98, 0.45, 0.40]
+    ];
+    notes.forEach(([f, d, dl]) => playNote(f, d, dl, 0.12, 'sine'));
+  }
+
+  function speakVietnamese(text) {
+    if (!isVoiceOn() || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const cleanTxt = String(text || '').replace(/[🎉🌟🚀🏆⭐🔥💪✨🎨🔊🔇🎒👩‍🏫]/g, '').trim();
+      if (!cleanTxt) return;
+      const utt = new SpeechSynthesisUtterance(cleanTxt);
+      utt.lang = 'vi-VN';
+      const cfg = getCompConfig();
+      const voices = window.speechSynthesis.getVoices() || [];
+      const viVoices = voices.filter(v => /vi/i.test(v.lang));
+      if (viVoices.length) {
+        if (cfg.voice === 'male') {
+          utt.voice = viVoices.find(v => /nam|male|an|minh/i.test(v.name)) || viVoices[0];
+        } else {
+          utt.voice = viVoices.find(v => /nu|female|linh|hoai|mai/i.test(v.name)) || viVoices[0];
+        }
+      }
+      if (cfg.voice === 'child') { utt.pitch = 1.32; utt.rate = 1.05; }
+      else if (cfg.voice === 'female') { utt.pitch = 1.18; utt.rate = 1.02; }
+      else { utt.pitch = 0.96; utt.rate = 1.0; }
+      window.speechSynthesis.speak(utt);
+    } catch (_) {}
+  }
+
+  let bubbleHideTimer = null;
+  function companionSay(message, shouldSpeak = true, durationMs = 7500) {
+    const bubble = $('v45CompanionBubble');
+    const nameEl = $('v45BubbleName');
+    const msgEl = $('v45BubbleMsg');
+    if (!bubble || !msgEl) return;
+    const cfg = getCompConfig();
+    if (nameEl) nameEl.textContent = (cfg.name || 'Milo').toUpperCase() + ' · BẠN ĐỒNG HÀNH';
+    msgEl.textContent = message;
+    bubble.classList.remove('v45-hidden');
+    clearTimeout(bubbleHideTimer);
+    bubbleHideTimer = setTimeout(() => bubble.classList.add('v45-hidden'), durationMs);
+    if (shouldSpeak) speakVietnamese(message);
+  }
+  window.v45CompanionSay = companionSay;
+
+  /* ==================== 3. KHAI BÁO HỌC SINH ==================== */
+  function getCurrentStudent() {
+    return readJSON(PROFILE_KEY, null);
+  }
+  function getStudentNameOrDefault() {
+    const s = getCurrentStudent();
+    return (s && s.name) ? s.name : 'em';
+  }
+  function saveCurrentStudent(name, cls) {
+    const cleanName = String(name || '').trim();
+    const cleanClass = String(cls || '').trim();
+    if (!cleanName) return null;
+    const id = 'stu_' + cleanName.toLocaleLowerCase('vi').replace(/\s+/g, '_');
+    const profile = { id, name: cleanName, className: cleanClass, updatedAt: new Date().toISOString() };
+    writeJSON(PROFILE_KEY, profile);
+    const dir = readJSON(STUDENTS_LIST_KEY, []);
+    const idx = dir.findIndex(x => x.id === id);
+    if (idx >= 0) dir[idx] = profile;
+    else dir.unshift(profile);
+    writeJSON(STUDENTS_LIST_KEY, dir.slice(0, 50));
+    return profile;
+  }
+
+  function openProfileModal(force) {
+    const modal = $('v45ProfileModal');
+    if (!modal) return;
+    const cur = getCurrentStudent();
+    const nameInp = $('v45StudentNameInput');
+    const clsInp = $('v45StudentClassInput');
+    if (nameInp) nameInp.value = cur ? cur.name : '';
+    if (clsInp) clsInp.value = cur ? (cur.className || '') : '';
+
+    const dir = readJSON(STUDENTS_LIST_KEY, []);
+    const wrap = $('v45SavedStudentsWrap');
+    const list = $('v45SavedStudentsList');
+    if (wrap && list) {
+      if (dir.length) {
+        wrap.classList.remove('hidden');
+        list.innerHTML = dir.map(s => `
+          <button type="button" data-pick-stu="${esc(s.id)}" class="px-2.5 py-1 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-extrabold transition">
+            🎒 ${esc(s.name)}${s.className ? ' (' + esc(s.className) + ')' : ''}
+          </button>
+        `).join('');
+        list.querySelectorAll('[data-pick-stu]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const hit = dir.find(x => x.id === btn.getAttribute('data-pick-stu'));
+            if (hit) {
+              saveCurrentStudent(hit.name, hit.className);
+              modal.classList.remove('v45-open');
+              renderStudentDashboard();
+              companionSay(`Chào mừng ${hit.name} quay lại góc học tập! Hôm nay mình cùng chinh phục điểm 10 nhé!`, true);
+            }
+          });
+        });
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+    modal.classList.add('v45-open');
+    setTimeout(() => nameInp && nameInp.focus(), 60);
+  }
+  window.v45OpenProfileModal = openProfileModal;
+
+  /* ==================== 4. THEO DÕI MÔN HỌC & BẢNG XẾP HẠNG ==================== */
+  window.__v45ActiveExamMeta = { name: '', subject: '', grade: '' };
+
+  function detectSubjectFromText(text) {
+    const s = String(text || '');
+    const rules = [
+      ['Tiếng Anh', /ti[eế]ng\s*anh|english|anh\s*\d/i],
+      ['Toán học', /to[aá]n|math/i],
+      ['Khoa học tự nhiên', /khoa\s*h[oọ]c\s*t[uự]\s*nhi[eê]n|khtn/i],
+      ['Tin học', /tin\s*h[oọ]c|informatics/i],
+      ['Công nghệ', /c[oô]ng\s*ngh[eệ]/i],
+      ['Ngữ văn', /ng[uữ]\s*v[aă]n|v[aă]n\s*\d/i],
+      ['Lịch sử & Địa lí', /l[iị]ch\s*s[uử]|[đd][iị]a\s*l[ií]/i]
+    ];
+    for (const [label, re] of rules) {
+      if (re.test(s)) return label;
+    }
+    return 'Tổng hợp';
+  }
+
+  // Bắt sự kiện mở đề trong Kho đề để lưu đúng tên đề & môn học
+  document.addEventListener('click', e => {
+    const openBtn = e.target.closest('.v30-doc button.open');
+    if (openBtn) {
+      const row = openBtn.closest('.v30-doc');
+      if (row) {
+        const title = (row.querySelector('strong')?.childNodes[0]?.textContent || '').trim();
+        const metaSmall = (row.querySelector('small')?.textContent || '');
+        const parts = metaSmall.split('·').map(x => x.trim());
+        const subj = parts[1] && parts[1] !== 'Chưa phân loại' ? parts[1] : detectSubjectFromText(title);
+        const gradeBadge = (row.querySelector('.v40-exam-grade-badge')?.textContent || '').trim();
+        window.__v45ActiveExamMeta = { name: title || 'Đề ôn tập', subject: subj, grade: gradeBadge };
+        const stuName = getStudentNameOrDefault();
+        companionSay(`Tuyệt vời ${stuName} ơi! Mình đã mở đề ${title || 'mới'} môn ${subj}. Bấm vào bộ đề bên dưới để thi nhé!`, true);
+      }
+    }
+    // Mở khóa âm thanh khi bấm các nút thi
+    if (e.target.closest('#btnOpenInteractiveQuiz, button[onclick^="launchExamSet"], button[onclick^="submitQuizConfirm"], button[onclick^="selectQuizOption"]')) {
+      unlockAudio();
+    }
+  }, true);
+
+  function getLevelInfo(stars) {
+    if (stars >= 100) return { title: '👑 Huyền thoại tri thức', next: 150, prev: 100 };
+    if (stars >= 50) return { title: '🌟 Siêu sao học tập', next: 100, prev: 50 };
+    if (stars >= 25) return { title: '🚀 Chiến binh tri thức', next: 50, prev: 25 };
+    if (stars >= 10) return { title: '🧭 Nhà thám hiểm', next: 25, prev: 10 };
+    return { title: '🌱 Người khám phá', next: 10, prev: 0 };
+  }
+
+  function recordLeaderboardAttempt(scoreNum, starsEarned, examName, subject, totalQ, correctQ) {
+    const stu = getCurrentStudent() || { id: 'stu_khach', name: 'Học sinh', className: '' };
+    const records = readJSON(LEADERBOARD_KEY, []);
+    const rec = {
+      id: 'lb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      date: new Date().toISOString(),
+      studentId: stu.id,
+      studentName: stu.name,
+      studentClass: stu.className || '',
+      examName: examName || 'Bài thi thử',
+      subject: subject || 'Tổng hợp',
+      score: Number(scoreNum.toFixed(1)),
+      stars: starsEarned,
+      totalQ: totalQ || 0,
+      correctQ: correctQ || 0
+    };
+    records.unshift(rec);
+    writeJSON(LEADERBOARD_KEY, records.slice(0, 600));
+    if (typeof window.v46PushScoreToCloud === 'function') {
+      window.v46PushScoreToCloud(rec);
+    }
+  }
+
+  let selectedLeaderboardSubj = '';
+
+  function renderStudentDashboard() {
+    const home = $('v25StudentHome');
+    if (!home) return;
+    const stu = getCurrentStudent();
+    const stuName = stu ? stu.name : 'bạn nhỏ';
+    const stuClass = stu && stu.className ? ` · ${stu.className}` : '';
+
+    // Hợp nhất dữ liệu từ LEADERBOARD_KEY (có tên học sinh) + lịch sử cũ nếu có
+    const localRecs = readJSON(LEADERBOARD_KEY, []);
+    const cloudRecs = readJSON('thithu_cloud_leaderboard_cache_v1', []);
+    const mergedMap = new Map();
+    [...localRecs, ...cloudRecs].forEach(r => {
+      if (r && r.id && !mergedMap.has(String(r.id))) mergedMap.set(String(r.id), r);
+    });
+    const allRecs = Array.from(mergedMap.values()).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    const myRecs = stu ? allRecs.filter(r => r.studentId === stu.id) : allRecs;
+    const totalAttempts = myRecs.length;
+    const avgScore = totalAttempts ? (myRecs.reduce((a, r) => a + Number(r.score || 0), 0) / totalAttempts).toFixed(1) : '—';
+    const totalStars = myRecs.reduce((a, r) => a + Number(r.stars || 0), 0);
+    const bestSubject = (() => {
+      if (!myRecs.length) return '—';
+      const byS = {};
+      myRecs.forEach(r => {
+        const s = r.subject || 'Tổng hợp';
+        if (!byS[s]) byS[s] = { sum: 0, cnt: 0, max: 0 };
+        byS[s].sum += Number(r.score || 0); byS[s].cnt++; byS[s].max = Math.max(byS[s].max, Number(r.score || 0));
+      });
+      const top = Object.entries(byS).sort((a, b) => (b[1].sum / b[1].cnt) - (a[1].sum / a[1].cnt))[0];
+      return top ? `${top[0]} (${top[1].max}đ)` : '—';
+    })();
+
+    // Tính chuỗi ngày chăm chỉ
+    const uniqueDays = new Set(myRecs.map(r => String(r.date || '').slice(0, 10))).size;
+    const lv = getLevelInfo(totalStars);
+    const lvPct = Math.max(0, Math.min(100, Math.round(((totalStars - lv.prev) / Math.max(1, lv.next - lv.prev)) * 100)));
+
+    // Cập nhật khung chào #v25StudentHome
+    const welcomeEl = home.querySelector('.v25-welcome');
+    const subEl = home.querySelector('.v25-sub');
+    if (welcomeEl) welcomeEl.innerHTML = `Xin chào <span class="text-amber-300">${esc(stuName)}</span>${esc(stuClass)}! 👋`;
+    if (subEl) {
+      subEl.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <span class="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black">${lv.title}</span>
+          <span class="px-3 py-1 rounded-full bg-amber-400/25 border border-amber-300/50 text-amber-100 text-xs font-black">⭐ ${totalStars} sao</span>
+          <span class="px-3 py-1 rounded-full bg-emerald-400/25 border border-emerald-300/40 text-emerald-100 text-xs font-black">🔥 ${uniqueDays} ngày chăm chỉ</span>
+          <button type="button" onclick="window.v45OpenProfileModal(true)" class="px-3 py-1 rounded-full bg-white text-sky-800 hover:bg-sky-50 text-xs font-black shadow-sm transition">
+            ✏️ Đổi học sinh
+          </button>
+        </div>
+        <div class="mt-3 max-w-md">
+          <div class="flex justify-between text-[11px] font-bold text-sky-100 mb-1">
+            <span>Tiến độ lên hạng tiếp theo</span>
+            <span>${totalStars}/${lv.next} sao</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-white/20 overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-amber-300 to-emerald-300 transition-all duration-500" style="width:${lvPct}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    const doneEl = $('v25DoneCount'), avgEl = $('v25AvgScore'), subjEl = $('v25LastSubject');
+    if (doneEl) doneEl.textContent = String(totalAttempts);
+    if (avgEl) avgEl.textContent = String(avgScore);
+    if (subjEl) {
+      subjEl.textContent = bestSubject;
+      const lbl = subjEl.nextElementSibling;
+      if (lbl) lbl.textContent = 'Môn điểm cao nhất';
+    }
+
+    // Tạo khu vực Bảng vàng cá nhân + Bảng xếp hạng học sinh theo môn học
+    let panels = $('v45DashboardPanels');
+    if (!panels) {
+      panels = document.createElement('section');
+      panels.id = 'v45DashboardPanels';
+      home.insertAdjacentElement('afterend', panels);
+    }
+
+    // 1. Tính bảng thành tích cá nhân theo môn
+    const myBySubj = {};
+    myRecs.forEach(r => {
+      const s = r.subject || 'Tổng hợp';
+      if (!myBySubj[s]) myBySubj[s] = { subject: s, attempts: 0, maxScore: 0, sumScore: 0, stars: 0 };
+      const g = myBySubj[s];
+      g.attempts++;
+      g.maxScore = Math.max(g.maxScore, Number(r.score || 0));
+      g.sumScore += Number(r.score || 0);
+      g.stars += Number(r.stars || 0);
+    });
+    const mySubjRanked = Object.values(myBySubj).sort((a, b) => b.maxScore - a.maxScore || (b.sumScore / b.attempts) - (a.sumScore / a.attempts));
+
+    const personalHTML = mySubjRanked.length ? mySubjRanked.map((g, i) => {
+      const avg = (g.sumScore / g.attempts).toFixed(1);
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1);
+      const mClass = i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : '';
+      const badge = g.maxScore >= 8.5 ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Thế mạnh</span>' : '';
+      return `
+        <div class="v45-rank-row">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span class="v45-medal ${mClass}">${medal}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <strong class="text-sm font-black text-slate-800 truncate">${esc(g.subject)}</strong>
+                ${badge}
+              </div>
+              <div class="text-[11px] text-slate-500 font-bold">${g.attempts} lần thi · TB ${avg}đ · ⭐ ${g.stars}</div>
+              <div class="v45-bar-bg"><div class="v45-bar-fill" style="width:${Math.min(100, g.maxScore * 10)}%"></div></div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-base font-black text-sky-700">${g.maxScore.toFixed(1)}</div>
+            <div class="text-[10px] font-bold text-slate-400">Cao nhất</div>
+          </div>
+        </div>
+      `;
+    }).join('') : `<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">Em chưa làm bài thi nào. Hãy chọn một đề bên dưới để ghi danh bảng vàng nhé! 🌟</div>`;
+
+    // 2. Bảng xếp hạng tất cả học sinh theo môn học
+    const allSubjects = [...new Set(allRecs.map(r => r.subject || 'Tổng hợp'))].sort((a, b) => a.localeCompare(b, 'vi'));
+    if (selectedLeaderboardSubj && !allSubjects.includes(selectedLeaderboardSubj)) selectedLeaderboardSubj = '';
+
+    const filteredForBoard = selectedLeaderboardSubj ? allRecs.filter(r => (r.subject || 'Tổng hợp') === selectedLeaderboardSubj) : allRecs;
+    const stuMap = {};
+    filteredForBoard.forEach(r => {
+      const id = r.studentId || 'stu_khach';
+      if (!stuMap[id]) stuMap[id] = { id, name: r.studentName || 'Học sinh', className: r.studentClass || '', attempts: 0, maxScore: 0, sumScore: 0, stars: 0 };
+      const s = stuMap[id];
+      s.attempts++;
+      s.maxScore = Math.max(s.maxScore, Number(r.score || 0));
+      s.sumScore += Number(r.score || 0);
+      s.stars += Number(r.stars || 0);
+    });
+    const rankedStudents = Object.values(stuMap).sort((a, b) => b.maxScore - a.maxScore || (b.sumScore / b.attempts) - (a.sumScore / a.attempts) || b.stars - a.stars);
+    const myRankIdx = stu ? rankedStudents.findIndex(x => x.id === stu.id) : -1;
+
+    const boardHTML = rankedStudents.length ? rankedStudents.slice(0, 10).map((s, i) => {
+      const isMe = stu && s.id === stu.id;
+      const avg = (s.sumScore / s.attempts).toFixed(1);
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1);
+      const mClass = i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : '';
+      return `
+        <div class="v45-rank-row ${isMe ? 'is-me' : ''}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="v45-medal ${mClass}">${medal}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-black text-slate-800 truncate">
+                ${esc(s.name)} ${isMe ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-600 text-white ml-1">Bạn</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-500 font-bold">
+                ${s.className ? esc(s.className) + ' · ' : ''}${s.attempts} lượt · TB ${avg}đ · ⭐ ${s.stars}
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-base font-black ${isMe ? 'text-sky-700' : 'text-amber-600'}">${s.maxScore.toFixed(1)}đ</div>
+            <div class="text-[10px] font-bold text-slate-400">Hạng ${i + 1}</div>
+          </div>
+        </div>
+      `;
+    }).join('') : `<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">Chưa có học sinh nào trên bảng xếp hạng. Hãy là người đầu tiên chinh phục top 1! 🏆</div>`;
+
+    // 3. Nhật ký làm bài gần đây (5 lượt gần nhất của bé)
+    const recentHTML = myRecs.slice(0, 4).map(r => `
+      <div class="flex items-center justify-between gap-2 py-2 border-b last:border-0 border-slate-100 text-xs">
+        <div class="min-w-0">
+          <div class="font-extrabold text-slate-800 truncate">${esc(r.examName)}</div>
+          <div class="text-[11px] text-slate-400 font-semibold">${esc(r.subject)} · ${new Date(r.date).toLocaleString('vi-VN', { hour12: false, dateStyle: 'short', timeStyle: 'short' })}</div>
+        </div>
+        <div class="shrink-0 text-right">
+          <span class="px-2.5 py-1 rounded-full font-black ${r.score >= 8 ? 'bg-emerald-100 text-emerald-700' : r.score >= 5 ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}">${r.score.toFixed(1)}đ</span>
+        </div>
+      </div>
+    `).join('');
+
+    panels.innerHTML = `
+      <div class="v45-card">
+        <div class="v45-card-title">
+          <h3>🏅 Thành tích các môn của ${esc(stuName)}</h3>
+          <span class="text-[11px] font-extrabold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-full">${mySubjRanked.length} môn đã luyện</span>
+        </div>
+        <div>${personalHTML}</div>
+        ${recentHTML ? `<div class="mt-3 pt-3 border-t border-slate-100"><div class="text-xs font-black text-slate-600 mb-1.5">🕒 Lần làm bài gần đây</div>${recentHTML}</div>` : ''}
+      </div>
+
+      <div class="v45-card">
+        <div class="v45-card-title">
+          <div>
+            <h3>🏆 Bảng xếp hạng học sinh</h3>
+            <div id="v46CloudBadge" class="text-[11px] font-bold mt-0.5 ${window.v46GetCloudUrl && window.v46GetCloudUrl() ? 'text-emerald-600' : 'text-slate-400'}">
+              ${window.v46GetCloudUrl && window.v46GetCloudUrl() ? '🟢 Trực tuyến toàn lớp (Google Sheets)' : '⚪ Chế độ cục bộ (chỉ trên máy này)'}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${window.v46GetCloudUrl && window.v46GetCloudUrl() ? '<button type="button" id="v46RefreshCloudBtn" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-extrabold transition">↻ Cập nhật</button>' : ''}
+            <select id="v45LbSubjectSelect" class="px-2.5 py-1.5 rounded-xl border-2 border-sky-200 bg-sky-50 text-xs font-extrabold text-sky-900 outline-none">
+              <option value="">Tất cả các môn</option>
+              ${allSubjects.map(s => `<option value="${esc(s)}"${s === selectedLeaderboardSubj ? ' selected' : ''}>${esc(s)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        ${myRankIdx >= 0 ? `<div class="mb-2.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-900">🎯 Vị trí hiện tại của ${esc(stuName)}: <strong>Hạng #${myRankIdx + 1} / ${rankedStudents.length} bạn</strong></div>` : ''}
+        <div>${boardHTML}</div>
+      </div>
+    `;
+
+    const sel = $('v45LbSubjectSelect');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        selectedLeaderboardSubj = sel.value;
+        renderStudentDashboard();
+      });
+    }
+    const refBtn = $('v46RefreshCloudBtn');
+    if (refBtn && typeof window.v46FetchCloudLeaderboard === 'function') {
+      refBtn.addEventListener('click', () => window.v46FetchCloudLeaderboard(false));
+    }
+  }
+  window.v45RenderStudentDashboard = renderStudentDashboard;
+
+  /* ==================== 5. THIẾT LẬP NHÂN VẬT ĐỒNG HÀNH SVG ==================== */
+  function renderCompanionAvatar() {
+    const cfg = getCompConfig();
+    const char = CHARACTERS.find(c => c.id === cfg.charId) || CHARACTERS[2];
+    const btn = $('v45AvatarBtn');
+    if (btn) btn.innerHTML = char.svg;
+    const vBtn = $('v45VoiceToggleBtn');
+    if (vBtn) vBtn.textContent = isVoiceOn() ? '🔊 Tiếng: Bật' : '🔇 Tiếng: Tắt';
+  }
+
+  function openCompanionModal() {
+    const modal = $('v45CompanionModal');
+    const grid = $('v45CharGrid');
+    const nameInp = $('v45CompNameInput');
+    const voiceSel = $('v45CompVoiceSelect');
+    if (!modal || !grid) return;
+
+    const cfg = getCompConfig();
+    let tempCharId = cfg.charId;
+    if (nameInp) nameInp.value = cfg.name || 'Milo';
+    if (voiceSel) voiceSel.value = cfg.voice || 'child';
+
+    const drawGrid = () => {
+      grid.innerHTML = CHARACTERS.map(c => `
+        <div class="v45-char-item ${c.id === tempCharId ? 'selected' : ''}" data-char="${c.id}">
+          ${c.svg}
+          <div class="text-xs font-black text-slate-800">${c.label}</div>
+        </div>
+      `).join('');
+      grid.querySelectorAll('.v45-char-item').forEach(el => {
+        el.addEventListener('click', () => {
+          tempCharId = el.getAttribute('data-char');
+          const chosen = CHARACTERS.find(x => x.id === tempCharId);
+          if (chosen && nameInp && CHARACTERS.some(x => x.defaultName === nameInp.value.trim() || !nameInp.value.trim())) {
+            nameInp.value = chosen.defaultName;
+          }
+          if (chosen && voiceSel) voiceSel.value = chosen.defaultVoice;
+          drawGrid();
+        });
+      });
+    };
+    drawGrid();
+
+    $('v45TestVoiceBtn').onclick = () => {
+      const tempName = (nameInp.value || 'Milo').trim();
+      const prev = getCompConfig();
+      saveCompConfig({ charId: tempCharId, name: tempName, voice: voiceSel.value });
+      setVoiceOn(true);
+      renderCompanionAvatar();
+      speakVietnamese(`Xin chào ${getStudentNameOrDefault()}! Mình là ${tempName}, mình sẽ luôn cổ vũ cho bạn nhé!`);
+      saveCompConfig(prev);
+    };
+
+    $('v45SaveCompBtn').onclick = () => {
+      const finalName = (nameInp.value || 'Milo').trim();
+      saveCompConfig({ charId: tempCharId, name: finalName, voice: voiceSel.value });
+      renderCompanionAvatar();
+      modal.classList.remove('v45-open');
+      companionSay(`Xin chào ${getStudentNameOrDefault()}! Từ giờ mình là ${finalName}, người bạn đồng hành của bạn nhé!`, true);
+    };
+
+    modal.classList.add('v45-open');
+  }
+
+  /* ==================== 6. HOOK NỘP BÀI, THĂNG HẠNG SAO & CỔ VŨ ==================== */
+  let halfCheered = false;
+  function installV45Hooks() {
+    // 1. Khi vào vai trò Học sinh -> kiểm tra đã khai báo tên chưa
+    if (typeof window.v40EnterRole === 'function' && !window.v40EnterRole.__v45) {
+      const origEnter = window.v40EnterRole;
+      const wrapped = function (role, instant) {
+        const res = origEnter.apply(this, arguments);
+        if (role === 'student') {
+          renderCompanionAvatar();
+          renderStudentDashboard();
+          if (!getCurrentStudent()) {
+            setTimeout(() => openProfileModal(true), 220);
+          } else {
+            const stu = getCurrentStudent();
+            setTimeout(() => {
+              companionSay(`Chào mừng ${stu.name} quay lại góc học tập! Hôm nay mình ôn môn nào nào?`, true);
+            }, 350);
+          }
+        }
+        return res;
+      };
+      wrapped.__v45 = true;
+      window.v40EnterRole = wrapped;
+    }
+
+    // 2. Khi bắt đầu làm bài -> reset cờ cổ vũ nửa đường
+    if (typeof window.launchExamSet === 'function' && !window.launchExamSet.__v45) {
+      const origLaunch = window.launchExamSet;
+      const wrapped = function () {
+        halfCheered = false;
+        unlockAudio();
+        const res = origLaunch.apply(this, arguments);
+        const stuName = getStudentNameOrDefault();
+        companionSay(`Cố lên ${stuName} ơi! Đọc kỹ từng câu để đạt điểm thật cao nhé!`, true, 5500);
+        return res;
+      };
+      wrapped.__v45 = true;
+      window.launchExamSet = wrapped;
+    }
+
+    // 3. Khi chọn đáp án -> cổ vũ khi đạt 50%
+    if (typeof window.selectQuizOption === 'function' && !window.selectQuizOption.__v45) {
+      const origSel = window.selectQuizOption;
+      const wrapped = function () {
+        const res = origSel.apply(this, arguments);
+        try {
+          if (!halfCheered && typeof quizState !== 'undefined' && quizState.activeSet) {
+            const total = quizState.activeSet.questions.length || 1;
+            const done = quizState.userAnswers.filter(a => a !== null && a !== '' && a !== -1).length;
+            if (total >= 4 && done === Math.ceil(total / 2)) {
+              halfCheered = true;
+              companionSay(`Giỏi lắm ${getStudentNameOrDefault()}! Em đã làm được một nửa bài rồi, cố lên nhé!`, true, 5000);
+            }
+          }
+        } catch (_) {}
+        return res;
+      };
+      wrapped.__v45 = true;
+      window.selectQuizOption = wrapped;
+    }
+
+    // 4. Khi nộp bài -> Lưu đúng môn học, Bảng xếp hạng, Nhạc chúc mừng + Nhạc thăng hạng sao + Giọng nói
+    if (typeof window.submitQuiz === 'function' && !window.submitQuiz.__v45) {
+      const origSub = window.submitQuiz;
+      const wrapped = function () {
+        unlockAudio();
+        const stu = getCurrentStudent();
+        const stuName = stu ? stu.name : 'em';
+        const oldRecs = readJSON(LEADERBOARD_KEY, []);
+        const oldMyStars = (stu ? oldRecs.filter(r => r.studentId === stu.id) : oldRecs).reduce((a, r) => a + Number(r.stars || 0), 0);
+        const oldLevelTitle = getLevelInfo(oldMyStars).title;
+
+        const res = origSub.apply(this, arguments);
+
+        setTimeout(() => {
+          try {
+            const set = quizState && quizState.activeSet;
+            if (!set) return;
+            const scoreNum = Number(set.score);
+            if (!Number.isFinite(scoreNum)) return;
+
+            const starsEarned = scoreNum >= 9 ? 3 : scoreNum >= 8 ? 2 : scoreNum >= 7 ? 1 : 0;
+            const meta = window.__v45ActiveExamMeta || {};
+            const examTitle = meta.name ? `${meta.name} (${set.name})` : (set.name || 'Bài thi thử');
+            const subject = meta.subject || detectSubjectFromText(examTitle);
+
+            recordLeaderboardAttempt(scoreNum, starsEarned, examTitle, subject, set.questions.length, Math.round((scoreNum / 10) * set.questions.length));
+            renderStudentDashboard();
+
+            const newMyStars = oldMyStars + starsEarned;
+            const newLevelTitle = getLevelInfo(newMyStars).title;
+            const leveledUp = newLevelTitle !== oldLevelTitle;
+
+            if (leveledUp) {
+              playLevelUpMusic();
+              const body = $('quizModalBody');
+              if (body && !$('v45LevelUpBanner')) {
+                const banner = document.createElement('div');
+                banner.id = 'v45LevelUpBanner';
+                banner.className = 'v45-levelup-banner';
+                banner.innerHTML = `
+                  <div class="text-xs font-black uppercase tracking-wider">🎉 CHÚC MỪNG THĂNG HẠNG SAO! 🎉</div>
+                  <div class="text-lg sm:text-xl font-black mt-1">${esc(stuName)} vừa đạt danh hiệu: ${newLevelTitle}</div>
+                  <div class="text-xs font-bold mt-1">Tổng cộng ${newMyStars} sao tích lũy! Tuyệt vời quá!</div>
+                `;
+                body.prepend(banner);
+              }
+              companionSay(`Chúc mừng ${stuName} đạt ${scoreNum.toFixed(1)} điểm và vừa thăng hạng lên ${newLevelTitle}! Em thật xuất sắc!`, true, 9000);
+            } else if (scoreNum >= 8.0) {
+              playVictoryMusic();
+              companionSay(`Chúc mừng ${stuName} đạt ${scoreNum.toFixed(1)} điểm môn ${subject}! Em làm bài rất xuất sắc!`, true, 8500);
+            } else if (scoreNum >= 5.0) {
+              playNote(523.25, 0.14, 0, 0.09); playNote(659.25, 0.14, 0.12, 0.09); playNote(783.99, 0.28, 0.24, 0.1);
+              companionSay(`Khá lắm ${stuName} ơi! Em đạt ${scoreNum.toFixed(1)} điểm môn ${subject}. Xem lại các câu sai để lần sau đạt 10 điểm nhé!`, true, 8500);
+            } else {
+              companionSay(`${stuName} đừng nản nhé! Em đạt ${scoreNum.toFixed(1)} điểm. Ôn lại một chút rồi thử sức lại, mình tin em sẽ làm tốt hơn!`, true, 8500);
+            }
+          } catch (e) { console.warn('V4.5 submit hook:', e); }
+        }, 160);
+        return res;
+      };
+      wrapped.__v45 = true;
+      window.submitQuiz = wrapped;
+    }
+  }
+
+  function bindUIEvents() {
+    const saveProfBtn = $('v45SaveProfileBtn');
+    if (saveProfBtn) {
+      saveProfBtn.addEventListener('click', () => {
+        const name = ($('v45StudentNameInput')?.value || '').trim();
+        const cls = ($('v45StudentClassInput')?.value || '').trim();
+        if (!name) {
+          if (typeof showToast === 'function') showToast('Em hãy nhập tên của mình trước nhé!', 'warning');
+          $('v45StudentNameInput')?.focus();
+          return;
+        }
+        saveCurrentStudent(name, cls);
+        $('v45ProfileModal')?.classList.remove('v45-open');
+        renderStudentDashboard();
+        companionSay(`Chào ${name}! Mình là ${getCompConfig().name}. Rất vui được đồng hành cùng ${name} ôn tập hôm nay!`, true);
+      });
+    }
+    const nameInp = $('v45StudentNameInput');
+    if (nameInp) {
+      nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('v45SaveProfileBtn')?.click(); } });
+    }
+
+    $('v45HideBubbleBtn')?.addEventListener('click', () => $('v45CompanionBubble')?.classList.add('v45-hidden'));
+    $('v45OpenCompPickerBtn')?.addEventListener('click', openCompanionModal);
+    $('v45CloseCompModal')?.addEventListener('click', () => $('v45CompanionModal')?.classList.remove('v45-open'));
+    $('v45VoiceToggleBtn')?.addEventListener('click', () => {
+      const next = !isVoiceOn();
+      setVoiceOn(next);
+      if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      renderCompanionAvatar();
+      if (next) companionSay(`Mình đã bật tiếng lại rồi nhé ${getStudentNameOrDefault()} ơi!`, true, 4000);
+    });
+    $('v45AvatarBtn')?.addEventListener('click', () => {
+      const tips = [
+        `${getStudentNameOrDefault()} ơi, chọn môn học rồi bấm Mở đề để bắt đầu ôn tập nhé!`,
+        `Mẹo nhỏ cho ${getStudentNameOrDefault()}: làm câu dễ trước, câu khó quay lại sau sẽ đạt điểm cao hơn đó!`,
+        `Cố lên ${getStudentNameOrDefault()}! Mỗi lần luyện tập là em lại tiến gần hơn đến hạng 1 bảng xếp hạng!`
+      ];
+      companionSay(tips[Math.floor(Math.random() * tips.length)], true, 6500);
+    });
+  }
+
+  function bootV45() {
+    bindUIEvents();
+    renderCompanionAvatar();
+    installV45Hooks();
+    renderStudentDashboard();
+    // Nếu mở link trực tiếp ?role=student mà chưa khai báo tên
+    if (document.body.classList.contains('v22-student-mode') && !getCurrentStudent()) {
+      setTimeout(() => openProfileModal(true), 350);
+    }
+    // Load danh sách giọng nói của trình duyệt
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(bootV45, 250));
+  else setTimeout(bootV45, 250);
+})();
+</script>
+
+<!-- ==================== V4.6: CLOUD LEADERBOARD VIA GOOGLE SHEETS (APPS SCRIPT) ==================== -->
+<style id="v46-cloud-style">
+  #v46CloudTeacherCard {
+    margin-top: 12px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
+    border: 1.5px solid #a7f3d0;
+    color: #064e3b;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  #v46CloudTeacherCard h5 {
+    font-size: 13px;
+    font-weight: 900;
+    color: #065f46;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #v46CloudUrlInput {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1.5px solid #6ee7b7;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    outline: none;
+    margin: 6px 0 8px;
+  }
+  #v46CloudUrlInput:focus { border-color: #059669; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
+  .v46-btn-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .v46-btn-save { background: #059669 !important; color: #fff !important; }
+  .v46-btn-copy { background: #0284c7 !important; color: #fff !important; }
+  .v46-btn-clear { background: #fee2e2 !important; color: #b91c1c !important; }
+  #v46CloudStatus { margin-top: 7px; font-size: 11px; font-weight: 700; color: #047857; }
+</style>
+
+<script id="v46-cloud-leaderboard-script">
+(function () {
+  'use strict';
+
+  // (Tùy chọn) Giáo viên có thể dán thẳng link Web App Google Apps Script vào giữa cặp dấu nháy dưới đây:
+  const DEFAULT_CLOUD_LEADERBOARD_URL = '';
+
+  const URL_KEY = 'thithu_cloud_leaderboard_url_v1';
+  const CACHE_KEY = 'thithu_cloud_leaderboard_cache_v1';
+
+  const APPS_SCRIPT_CODE = `// Dán toàn bộ đoạn mã này vào Google Sheets -> Tiện ích mở rộng -> Apps Script
+// Sau đó bấm Triển khai (Deploy) -> Tùy chọn triển khai mới -> Ứng dụng web (Web app)
+// Thực thi dưới dạng: Tôi (Me) | Người có quyền truy cập: Bất kỳ ai (Anyone)
+
+const SHEET_NAME = 'BangXepHang';
+
+function getSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.appendRow(['id', 'date', 'studentId', 'studentName', 'studentClass', 'examName', 'subject', 'score', 'stars', 'totalQ', 'correctQ']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function doGet(e) {
+  const sh = getSheet_();
+  const values = sh.getDataRange().getValues();
+  const rows = [];
+  for (let i = Math.max(1, values.length - 1000); i < values.length; i++) {
+    const r = values[i];
+    if (!r[0] || !r[3]) continue;
+    rows.push({
+      id: String(r[0]),
+      date: String(r[1] || ''),
+      studentId: String(r[2] || ''),
+      studentName: String(r[3] || ''),
+      studentClass: String(r[4] || ''),
+      examName: String(r[5] || ''),
+      subject: String(r[6] || 'Tổng hợp'),
+      score: Number(r[7]) || 0,
+      stars: Number(r[8]) || 0,
+      totalQ: Number(r[9]) || 0,
+      correctQ: Number(r[10]) || 0
+    });
+  }
+  return ContentService
+    .createTextOutput(JSON.stringify({ ok: true, count: rows.length, records: rows.reverse() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const data = JSON.parse(raw);
+    if (!data || !data.studentName) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Missing studentName' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    const sh = getSheet_();
+    sh.appendRow([
+      String(data.id || ('lb_' + Date.now())),
+      String(data.date || new Date().toISOString()),
+      String(data.studentId || ''),
+      String(data.studentName || ''),
+      String(data.studentClass || ''),
+      String(data.examName || ''),
+      String(data.subject || 'Tổng hợp'),
+      Number(data.score) || 0,
+      Number(data.stars) || 0,
+      Number(data.totalQ) || 0,
+      Number(data.correctQ) || 0
+    ]);
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+  const $ = id => document.getElementById(id);
+
+  function getCloudUrl() {
+    const saved = (localStorage.getItem(URL_KEY) || '').trim();
+    if (saved && /^https?:\/\//i.test(saved)) return saved;
+    if (DEFAULT_CLOUD_LEADERBOARD_URL && /^https?:\/\//i.test(DEFAULT_CLOUD_LEADERBOARD_URL)) {
+      return DEFAULT_CLOUD_LEADERBOARD_URL.trim();
+    }
+    return '';
+  }
+  window.v46GetCloudUrl = getCloudUrl;
+
+  function setCloudStatus(msg, isErr) {
+    const el = $('v46CloudStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isErr ? '#dc2626' : '#047857';
+  }
+
+  let isFetching = false;
+  async function fetchCloudLeaderboard(silent) {
+    const url = getCloudUrl();
+    if (!url || isFetching) return false;
+    isFetching = true;
+    const btn = $('v46RefreshCloudBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang tải…'; }
+    try {
+      const u = new URL(url);
+      u.searchParams.set('t', String(Date.now()));
+      const res = await fetch(u.toString(), { method: 'GET', cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data || !Array.isArray(data.records)) throw new Error('Dữ liệu trả về không đúng định dạng.');
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data.records.slice(0, 1000))); } catch (_) {}
+      if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+      setCloudStatus(`✅ Đã kết nối thành công! Đang có ${data.records.length} lượt làm bài trên Google Sheets.`, false);
+      if (!silent && typeof showToast === 'function') {
+        showToast(`Đã cập nhật bảng xếp hạng toàn lớp (${data.records.length} lượt thi)!`, 'success');
+      }
+      return true;
+    } catch (err) {
+      console.warn('V4.6 fetch cloud leaderboard:', err);
+      setCloudStatus('⚠ Không đọc được Google Sheets: ' + (err.message || err) + '. Kiểm tra lại quyền "Bất kỳ ai" (Anyone) khi triển khai Apps Script.', true);
+      if (!silent && typeof showToast === 'function') {
+        showToast('Chưa tải được bảng xếp hạng trực tuyến. Kiểm tra kết nối mạng!', 'warning');
+      }
+      return false;
+    } finally {
+      isFetching = false;
+      const b2 = $('v46RefreshCloudBtn');
+      if (b2) { b2.disabled = false; b2.textContent = '↻ Cập nhật'; }
+    }
+  }
+  window.v46FetchCloudLeaderboard = fetchCloudLeaderboard;
+
+  async function pushScoreToCloud(record) {
+    const url = getCloudUrl();
+    if (!url || !record) return;
+    try {
+      await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(record)
+      });
+      setTimeout(() => fetchCloudLeaderboard(true), 1200);
+    } catch (err) {
+      // Fallback no-cors trong trường hợp trình duyệt chặn phản hồi redirect của Apps Script
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(record)
+        });
+        setTimeout(() => fetchCloudLeaderboard(true), 1800);
+      } catch (e2) {
+        console.warn('V4.6 push score failed:', e2);
+      }
+    }
+  }
+  window.v46PushScoreToCloud = pushScoreToCloud;
+
+  function ensureTeacherCloudCard() {
+    const teacherPanel = $('v361TeacherPanel');
+    if (!teacherPanel || $('v46CloudTeacherCard')) return;
+
+    const card = document.createElement('div');
+    card.id = 'v46CloudTeacherCard';
+    card.innerHTML = `
+      <h5>🌐 BẢNG XẾP HẠNG TRỰC TUYẾN TOÀN LỚP (GOOGLE SHEETS)</h5>
+      <div>Dán đường dẫn <b>Web App URL</b> từ Google Apps Script vào đây để học sinh ở nhiều máy khác nhau thấy được bảng xếp hạng của nhau. Đường dẫn này sẽ <b>tự động đóng gói vào file exam-bank.json</b> khi thầy/cô bấm Xuất kho đề!</div>
+      <input id="v46CloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${(getCloudUrl() || '').replace(/"/g, '&quot;')}">
+      <div class="v46-btn-row">
+        <button type="button" id="v46SaveUrlBtn" class="v46-btn-save">💾 Lưu &amp; Kiểm tra kết nối</button>
+        <button type="button" id="v46CopyScriptBtn" class="v46-btn-copy">📋 Sao chép mã Apps Script</button>
+        <button type="button" id="v46ClearUrlBtn" class="v46-btn-clear">Ngắt kết nối</button>
+      </div>
+      <div id="v46CloudStatus">${getCloudUrl() ? 'Đã lưu đường dẫn Google Sheets. Nhớ bấm "Xuất kho đề" để gửi cấu hình cho học sinh.' : 'Chưa kết nối (đang chạy bảng xếp hạng cục bộ trên từng máy).'}</div>
+    `;
+    teacherPanel.appendChild(card);
+
+    $('v46SaveUrlBtn').addEventListener('click', async () => {
+      const val = ($('v46CloudUrlInput').value || '').trim();
+      if (!val || !/^https:\/\/script\.google\.com\//i.test(val)) {
+        setCloudStatus('⚠ Đường dẫn chưa hợp lệ. Link phải bắt đầu bằng https://script.google.com/macros/s/...', true);
+        if (typeof showToast === 'function') showToast('Link Web App Google Apps Script chưa đúng định dạng!', 'warning');
+        return;
+      }
+      try { localStorage.setItem(URL_KEY, val); } catch (_) {}
+      setCloudStatus('Đang kiểm tra kết nối tới Google Sheets…', false);
+      const ok = await fetchCloudLeaderboard(false);
+      if (ok && typeof showToast === 'function') {
+        showToast('Kết nối thành công! Hãy bấm "Xuất kho đề" để lưu link vào exam-bank.json.', 'success');
+      }
+    });
+
+    $('v46CopyScriptBtn').addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(APPS_SCRIPT_CODE).then(() => {
+          if (typeof showToast === 'function') showToast('Đã sao chép mã Google Apps Script vào bộ nhớ tạm!', 'success');
+        }).catch(fallbackCopy);
+      } else fallbackCopy();
+
+      function fallbackCopy() {
+        const ta = document.createElement('textarea');
+        ta.value = APPS_SCRIPT_CODE;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        if (typeof showToast === 'function') showToast('Đã sao chép mã Google Apps Script!', 'success');
+      }
+    });
+
+    $('v46ClearUrlBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch (_) {}
+      $('v46CloudUrlInput').value = '';
+      setCloudStatus('Đã ngắt kết nối Google Sheets (chuyển về chế độ cục bộ).', false);
+      if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+      if (typeof showToast === 'function') showToast('Đã ngắt kết nối bảng xếp hạng trực tuyến.', 'info');
+    });
+  }
+
+  function bootV46() {
+    ensureTeacherCloudCard();
+    if (getCloudUrl()) fetchCloudLeaderboard(true);
+
+    // Quan sát nếu #v361TeacherPanel xuất hiện sau
+    const mo = new MutationObserver(() => {
+      if ($('v361TeacherPanel') && !$('v46CloudTeacherCard')) {
+        ensureTeacherCloudCard();
+        mo.disconnect();
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+
+    window.addEventListener('thithu:cloud-url-updated', () => {
+      const inp = $('v46CloudUrlInput');
+      if (inp) inp.value = getCloudUrl();
+      fetchCloudLeaderboard(true);
+    });
+
+    // Tự động làm mới bảng xếp hạng mỗi 60 giây khi đang ở Góc học tập
+    setInterval(() => {
+      const inExam = document.body.classList.contains('v24-in-exam');
+      const isStudent = document.body.classList.contains('v22-student-mode');
+      if (isStudent && !inExam && getCloudUrl() && !document.hidden) {
+        fetchCloudLeaderboard(true);
+      }
+    }, 60000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(bootV46, 350));
+  else setTimeout(bootV46, 350);
 })();
 </script>
 </body>
