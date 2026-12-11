@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.6-k12-cloud-leaderboard">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="4.7-k12-natural-voice">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7248,6 +7248,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         </select>
       </div>
     </div>
+    <div class="mt-2.5">
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">Tốc độ đọc:</label>
+      <select id="v45CompRateSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
+        <option value="1.05">🐢 Vừa phải, rõ ràng</option>
+        <option value="1.15" selected>✨ Tự nhiên, tươi vui (Khuyên dùng)</option>
+        <option value="1.26">⚡ Nhanh, sôi nổi</option>
+      </select>
+    </div>
     <div class="flex gap-2 mt-4">
       <button type="button" id="v45TestVoiceBtn" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black">🔊 Nghe thử</button>
       <button type="button" id="v45SaveCompBtn" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black border-b-4 border-sky-700">Lưu bạn đồng hành</button>
@@ -7378,28 +7386,113 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     notes.forEach(([f, d, dl]) => playNote(f, d, dl, 0.12, 'sine'));
   }
 
+  function normalizeVietnameseSpeech(text) {
+    let s = String(text || '');
+    // Loại bỏ emoji và ký tự trang trí
+    s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}·•|]/gu, ' ');
+    // Chuẩn hóa số thập phân kiểu điểm số: 8.0 -> 8, 8.5 -> 8 phẩy 5
+    s = s.replace(/\b(\d+)\.0\b/g, '$1');
+    s = s.replace(/\b(\d+)\.(\d+)\b/g, '$1 phẩy $2');
+    // Chuẩn hóa tỷ số và thứ hạng
+    s = s.replace(/#(\d+)/g, 'hạng $1');
+    s = s.replace(/(\d+)\s*\/\s*(\d+)/g, '$1 trên $2');
+    s = s.replace(/(\d+)\s*đ\b/gi, '$1 điểm');
+    // Chuẩn hóa từ viết tắt môn học / trường học để đọc chính xác
+    const abbr = [
+      [/\bKHTN\b/gi, 'Khoa học tự nhiên'],
+      [/\bKHXH\b/gi, 'Khoa học xã hội'],
+      [/\bTHCS\b/gi, 'Trung học cơ sở'],
+      [/\bTHPT\b/gi, 'Trung học phổ thông'],
+      [/\bGDCD\b/gi, 'Giáo dục công dân'],
+      [/\bLS&ĐL\b/gi, 'Lịch sử và Địa lí'],
+      [/\bTB\b/g, 'trung bình'],
+      [/\bV\.D\.?\b|\bVD:/gi, 'ví dụ']
+    ];
+    abbr.forEach(([re, rep]) => { s = s.replace(re, rep); });
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function pickBestVietnameseVoice(pref) {
+    const voices = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : [];
+    const vi = voices.filter(v => /^vi\b|vi[-_]VN/i.test(v.lang || '') || /vietnam/i.test(v.name || ''));
+    if (!vi.length) return null;
+
+    // Chấm điểm độ tự nhiên: ưu tiên giọng Neural / Online (Edge HoaiMy/NamMinh) & Google Tiếng Việt
+    const scoreVoice = (v) => {
+      const name = String(v.name || '');
+      let sc = 0;
+      if (/natural/i.test(name)) sc += 100;
+      if (/online/i.test(name)) sc += 60;
+      if (/google/i.test(name)) sc += 55;
+      if (/hoaimy|namminh/i.test(name)) sc += 40;
+      if (/linh/i.test(name)) sc += 25; // Apple macOS/iOS Linh
+      const isMale = /namminh|nam\b|male|\ban\b/i.test(name) && !/hoaimy|linh|mai|nu/i.test(name);
+      const isFemale = /hoaimy|linh|mai|nu|female/i.test(name);
+      if (pref === 'male' && isMale) sc += 35;
+      if (pref !== 'male' && isFemale) sc += 35;
+      return sc;
+    };
+
+    return vi.slice().sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
+  }
+
+  let speakQueueId = 0;
   function speakVietnamese(text) {
     if (!isVoiceOn() || !('speechSynthesis' in window)) return;
     try {
+      const myId = ++speakQueueId;
       window.speechSynthesis.cancel();
-      const cleanTxt = String(text || '').replace(/[🎉🌟🚀🏆⭐🔥💪✨🎨🔊🔇🎒👩‍🏫]/g, '').trim();
-      if (!cleanTxt) return;
-      const utt = new SpeechSynthesisUtterance(cleanTxt);
-      utt.lang = 'vi-VN';
+      const normalized = normalizeVietnameseSpeech(text);
+      if (!normalized) return;
+
       const cfg = getCompConfig();
-      const voices = window.speechSynthesis.getVoices() || [];
-      const viVoices = voices.filter(v => /vi/i.test(v.lang));
-      if (viVoices.length) {
-        if (cfg.voice === 'male') {
-          utt.voice = viVoices.find(v => /nam|male|an|minh/i.test(v.name)) || viVoices[0];
+      const baseRate = Number(cfg.rate) || 1.15;
+      const chosenVoice = pickBestVietnameseVoice(cfg.voice);
+      const isNeural = chosenVoice && /natural|online|google/i.test(chosenVoice.name || '');
+
+      // Tách từng câu ngắn để tạo ngữ điệu lên xuống và ngắt nghỉ tự nhiên
+      const parts = normalized.match(/[^.!?]+[.!?]*/g) || [normalized];
+      const sentences = parts.map(p => p.trim()).filter(Boolean);
+
+      let idx = 0;
+      const speakNext = () => {
+        if (myId !== speakQueueId || idx >= sentences.length) return;
+        const sent = sentences[idx++];
+        const utt = new SpeechSynthesisUtterance(sent);
+        utt.lang = 'vi-VN';
+        if (chosenVoice) utt.voice = chosenVoice;
+
+        // Tinh chỉnh cao độ tự nhiên (tránh bóp méo giọng Neural)
+        let pitch = 1.0;
+        let rate = baseRate;
+        if (cfg.voice === 'child') {
+          pitch = isNeural ? 1.12 : 1.2;
+          rate = baseRate + 0.04;
+        } else if (cfg.voice === 'female') {
+          pitch = isNeural ? 1.05 : 1.1;
         } else {
-          utt.voice = viVoices.find(v => /nu|female|linh|hoai|mai/i.test(v.name)) || viVoices[0];
+          pitch = isNeural ? 0.98 : 0.94;
         }
-      }
-      if (cfg.voice === 'child') { utt.pitch = 1.32; utt.rate = 1.05; }
-      else if (cfg.voice === 'female') { utt.pitch = 1.18; utt.rate = 1.02; }
-      else { utt.pitch = 0.96; utt.rate = 1.0; }
-      window.speechSynthesis.speak(utt);
+
+        // Biểu cảm theo dấu câu
+        if (sent.endsWith('!')) {
+          pitch = Math.min(1.28, pitch + 0.06);
+          rate = Math.min(1.4, rate + 0.04);
+        } else if (sent.endsWith('?')) {
+          pitch = Math.min(1.25, pitch + 0.04);
+        }
+
+        utt.pitch = pitch;
+        utt.rate = rate;
+        utt.onend = () => {
+          if (myId === speakQueueId && idx < sentences.length) {
+            setTimeout(speakNext, 90);
+          }
+        };
+        window.speechSynthesis.speak(utt);
+      };
+
+      speakNext();
     } catch (_) {}
   }
 
@@ -7795,9 +7888,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if (!modal || !grid) return;
 
     const cfg = getCompConfig();
+    const rateSel = $('v45CompRateSelect');
     let tempCharId = cfg.charId;
     if (nameInp) nameInp.value = cfg.name || 'Milo';
     if (voiceSel) voiceSel.value = cfg.voice || 'child';
+    if (rateSel) rateSel.value = String(cfg.rate || '1.15');
 
     const drawGrid = () => {
       grid.innerHTML = CHARACTERS.map(c => `
@@ -7823,16 +7918,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     $('v45TestVoiceBtn').onclick = () => {
       const tempName = (nameInp.value || 'Milo').trim();
       const prev = getCompConfig();
-      saveCompConfig({ charId: tempCharId, name: tempName, voice: voiceSel.value });
+      saveCompConfig({ charId: tempCharId, name: tempName, voice: voiceSel.value, rate: Number(rateSel ? rateSel.value : 1.15) });
       setVoiceOn(true);
       renderCompanionAvatar();
-      speakVietnamese(`Xin chào ${getStudentNameOrDefault()}! Mình là ${tempName}, mình sẽ luôn cổ vũ cho bạn nhé!`);
+      speakVietnamese(`Xin chào ${getStudentNameOrDefault()}! Mình là ${tempName}, mình sẽ luôn cổ vũ cho bạn đạt điểm 10 nhé!`);
       saveCompConfig(prev);
     };
 
     $('v45SaveCompBtn').onclick = () => {
       const finalName = (nameInp.value || 'Milo').trim();
-      saveCompConfig({ charId: tempCharId, name: finalName, voice: voiceSel.value });
+      saveCompConfig({ charId: tempCharId, name: finalName, voice: voiceSel.value, rate: Number(rateSel ? rateSel.value : 1.15) });
       renderCompanionAvatar();
       modal.classList.remove('v45-open');
       companionSay(`Xin chào ${getStudentNameOrDefault()}! Từ giờ mình là ${finalName}, người bạn đồng hành của bạn nhé!`, true);
