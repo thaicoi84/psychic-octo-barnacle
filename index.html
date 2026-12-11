@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.8-k12-accounts-cloud-sync">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="4.9-k12-strict-teacher-auth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -621,7 +621,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </head>
-<body class="h-full flex flex-col text-slate-800 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+<body class="h-full flex flex-col text-slate-800 font-sans antialiased selection:bg-indigo-500 selection:text-white v22-student-mode">
 
     <!-- Header Banner -->
     <header class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white shadow-lg sticky top-0 z-40">
@@ -6397,14 +6397,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   };
 
   function checkUrlRoleParam() {
+    // V4.9: Chặn tự ý vào chế độ giáo viên qua tham số URL; vai trò được quyết định bằng tài khoản đăng nhập
     try {
-      const params = new URLSearchParams(window.location.search);
-      const r = (params.get('role') || '').toLowerCase();
-      if (r === 'student' || r === 'hocsinh') {
-        window.v40EnterRole('student', true);
-      } else if (r === 'teacher' || r === 'giaovien') {
-        window.v40EnterRole('teacher', true);
-      }
+      const gate = $('v40RoleGate');
+      if (gate) gate.style.display = 'none';
     } catch (_) {}
   }
 
@@ -7197,23 +7193,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 </style>
 
-<!-- MODAL ĐĂNG NHẬP TÀI KHOẢN HỌC SINH (DO GIÁO VIÊN CẤP) -->
-<div id="v45ProfileModal" role="dialog" aria-modal="true" aria-label="Đăng nhập tài khoản học sinh">
+<!-- CỔNG ĐĂNG NHẬP DUY NHẤT (HỌC SINH & GIÁO VIÊN) -->
+<div id="v45ProfileModal" role="dialog" aria-modal="true" aria-label="Đăng nhập hệ thống ôn thi">
   <div class="v45-modal-box">
     <div class="text-center mb-4">
       <div class="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-sky-200 mx-auto flex items-center justify-center text-3xl mb-2">🔐</div>
-      <h2 class="text-xl font-black text-sky-900">Đăng nhập Góc học tập</h2>
-      <p class="text-xs text-slate-600 font-semibold mt-1">Nhập tên đăng nhập và mật khẩu do giáo viên cấp để đồng bộ điểm số &amp; sao trên mọi thiết bị!</p>
+      <h2 class="text-xl font-black text-sky-900">Đăng nhập Phần mềm Ôn thi</h2>
+      <p class="text-xs text-slate-600 font-semibold mt-1">Học sinh nhập tài khoản được cấp để vào Góc học tập. Giáo viên đăng nhập bằng tài khoản quản trị.</p>
     </div>
     <div class="space-y-3">
       <div>
         <label for="v48LoginUserInput" class="block text-xs font-extrabold text-slate-700 mb-1">Tên đăng nhập *</label>
-        <input id="v48LoginUserInput" type="text" maxlength="40" autocomplete="username" placeholder="Ví dụ: minhanh6a" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
+        <input id="v48LoginUserInput" type="text" maxlength="40" autocomplete="username" placeholder="Nhập tên đăng nhập..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
       </div>
       <div>
         <label for="v48LoginPassInput" class="block text-xs font-extrabold text-slate-700 mb-1">Mật khẩu *</label>
         <div class="relative">
-          <input id="v48LoginPassInput" type="password" maxlength="40" autocomplete="current-password" placeholder="Nhập mật khẩu giáo viên cấp..." class="w-full px-3.5 py-2.5 pr-10 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
+          <input id="v48LoginPassInput" type="password" maxlength="40" autocomplete="current-password" placeholder="Nhập mật khẩu..." class="w-full px-3.5 py-2.5 pr-10 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
           <button type="button" id="v48TogglePassBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 text-sm px-1" title="Hiện/ẩn mật khẩu">👁️</button>
         </div>
       </div>
@@ -7223,10 +7219,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       </label>
       <div id="v48LoginMsg" class="hidden px-3 py-2 rounded-xl text-xs font-bold"></div>
       <button id="v48LoginSubmitBtn" type="button" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm border-b-4 border-sky-700 active:translate-y-0.5 transition">
-        Đăng nhập vào học ngay 🚀
+        Đăng nhập ngay 🚀
       </button>
       <div class="flex items-center justify-between pt-1">
-        <button id="v48BackToGateBtn" type="button" class="text-xs font-extrabold text-slate-500 hover:text-sky-700 transition">← Quay lại chọn vai trò</button>
+        <span class="text-[11px] font-bold text-slate-500">🎒 Học sinh chỉ vào được Góc học tập</span>
         <span id="v48LoginModeBadge" class="text-[11px] font-bold text-slate-400"></span>
       </div>
     </div>
@@ -8237,7 +8233,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 //    - Người có quyền truy cập: Bất kỳ ai (Anyone)
 // =========================================================================
 
-const ADMIN_PIN = '123456'; // Giáo viên có thể đổi mã PIN quản trị tại đây
+const ADMIN_PIN = '009119'; // Giáo viên có thể đổi mã PIN quản trị tại đây
 const SCORE_SHEET = 'BangXepHang';
 const ACCOUNT_SHEET = 'TaiKhoanHocSinh';
 
@@ -8513,7 +8509,7 @@ function doPost(e) {
   window.v46GetCloudUrl = getCloudUrl;
 
   function getAdminPin() {
-    return (localStorage.getItem(ADMIN_PIN_KEY) || '123456').trim();
+    return (localStorage.getItem(ADMIN_PIN_KEY) || '009119').trim();
   }
 
   function setCloudStatus(msg, isErr) {
@@ -9026,10 +9022,10 @@ function doPost(e) {
 
         <div class="flex flex-wrap items-center gap-2 mb-3 p-2.5 rounded-xl bg-white/80 border border-indigo-200">
           <label class="text-xs font-extrabold text-indigo-900">🔑 Mã PIN Giáo viên:</label>
-          <input id="v48AdminPinInput" type="password" value="${esc(getAdminPin())}" class="v48-inp" style="width:130px" placeholder="123456">
+          <input id="v48AdminPinInput" type="password" value="${esc(getAdminPin())}" class="v48-inp" style="width:130px" placeholder="009119">
           <button type="button" id="v48RefreshAccBtn" class="v48-btn-soft">↻ Tải danh sách TK</button>
           <button type="button" id="v48CopyAllAccBtn" class="v48-btn-soft">📋 Chép toàn bộ DS gửi Zalo</button>
-          <span class="text-[11px] text-slate-500">(Mặc định: <b>123456</b>, sửa trong mã Apps Script)</span>
+          <span class="text-[11px] text-slate-500">(Mặc định: <b>009119</b>, khớp mã Apps Script)</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-2">
@@ -9212,6 +9208,252 @@ function doPost(e) {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(bootV46, 350));
   else setTimeout(bootV46, 350);
+})();
+</script>
+
+<!-- ==================== V4.9: STRICT LOGIN GATE & TEACHER AUTH (admin / 009119) ==================== -->
+<style id="v49-strict-auth-style">
+  /* Ẩn hoàn toàn màn hình chọn vai trò tự do để học sinh không bấm nhầm vào Giáo viên */
+  #v40RoleGate { display: none !important; }
+
+  /* Màn hình đăng nhập che kín nền phía sau */
+  #v45ProfileModal {
+    background: radial-gradient(circle at 15% 20%, #e0f2fe 0%, transparent 45%),
+                radial-gradient(circle at 85% 80%, #fef3c7 0%, transparent 45%),
+                linear-gradient(135deg, #f0f9ff 0%, #eff6ff 50%, #ecfeff 100%) !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Khi CHƯA đăng nhập bằng tài khoản Giáo viên: ẩn nút chuyển sang Giáo viên và mọi bảng quản trị */
+  body:not(.v49-teacher-authed) #v22RoleToggle,
+  body:not(.v49-teacher-authed) #v49TeacherLogoutBtn,
+  body:not(.v49-teacher-authed) #v361TeacherPanel,
+  body:not(.v49-teacher-authed) #v46CloudTeacherCard,
+  body:not(.v49-teacher-authed) #v48AccountManagerCard {
+    display: none !important;
+  }
+
+  /* Nút đăng xuất dành riêng cho Giáo viên trên thanh tiêu đề */
+  #v49TeacherLogoutBtn {
+    border: 1px solid rgba(254, 202, 202, 0.55);
+    background: rgba(225, 29, 72, 0.85);
+    color: #fff;
+    border-radius: 12px;
+    padding: 9px 13px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transition: background 0.15s ease;
+  }
+  #v49TeacherLogoutBtn:hover { background: rgba(190, 18, 60, 0.95); }
+  body.v24-in-exam #v49TeacherLogoutBtn { display: none !important; }
+</style>
+
+<script id="v49-strict-auth-script">
+(function () {
+  'use strict';
+
+  const TEACHER_USER = 'admin';
+  const TEACHER_PASS = '009119';
+  const TEACHER_SESSION_KEY = 'thithu_teacher_session_v1';
+  const STUDENT_PROFILE_KEY = 'thithu_current_student_v1';
+  const ADMIN_PIN_KEY = 'thithu_teacher_admin_pin_v1';
+
+  const $ = id => document.getElementById(id);
+
+  function isTeacherAuthed() {
+    try {
+      const s1 = JSON.parse(sessionStorage.getItem(TEACHER_SESSION_KEY) || 'null');
+      if (s1 && s1.username === TEACHER_USER && s1.authed === true) return true;
+      const s2 = JSON.parse(localStorage.getItem(TEACHER_SESSION_KEY) || 'null');
+      if (s2 && s2.username === TEACHER_USER && s2.authed === true) return true;
+    } catch (_) {}
+    return false;
+  }
+  window.v49IsTeacherAuthed = isTeacherAuthed;
+
+  function setTeacherSession(remember) {
+    const sess = { username: TEACHER_USER, authed: true, loggedInAt: new Date().toISOString() };
+    try {
+      sessionStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify(sess));
+      if (remember !== false) localStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify(sess));
+      else localStorage.removeItem(TEACHER_SESSION_KEY);
+      // Xóa phiên học sinh khi đăng nhập giáo viên để tránh lẫn vai trò
+      sessionStorage.removeItem(STUDENT_PROFILE_KEY);
+      localStorage.removeItem(STUDENT_PROFILE_KEY);
+      localStorage.setItem(ADMIN_PIN_KEY, TEACHER_PASS);
+    } catch (_) {}
+    document.body.classList.add('v49-teacher-authed');
+    const pinInp = $('v48AdminPinInput');
+    if (pinInp) pinInp.value = TEACHER_PASS;
+  }
+
+  function logoutTeacher() {
+    try {
+      sessionStorage.removeItem(TEACHER_SESSION_KEY);
+      localStorage.removeItem(TEACHER_SESSION_KEY);
+    } catch (_) {}
+    document.body.classList.remove('v49-teacher-authed');
+    document.body.classList.add('v22-student-mode');
+    const uInp = $('v48LoginUserInput');
+    const pInp = $('v48LoginPassInput');
+    if (uInp) uInp.value = '';
+    if (pInp) pInp.value = '';
+    if (typeof window.v45OpenProfileModal === 'function') window.v45OpenProfileModal(true);
+    if (typeof showToast === 'function') showToast('Đã đăng xuất tài khoản Giáo viên.', 'info');
+  }
+  window.v49LogoutTeacher = logoutTeacher;
+
+  function showLoginMessage(text, isErr) {
+    const el = $('v48LoginMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'px-3 py-2 rounded-xl text-xs font-bold ' + (isErr
+      ? 'bg-rose-50 border border-rose-200 text-rose-700'
+      : 'bg-emerald-50 border border-emerald-200 text-emerald-700');
+    el.classList.remove('hidden');
+  }
+
+  // Bọc v40EnterRole: tuyệt đối chặn vào 'teacher' nếu chưa xác thực tài khoản admin
+  function guardEnterRole() {
+    if (typeof window.v40EnterRole === 'function' && !window.v40EnterRole.__v49) {
+      const origEnter = window.v40EnterRole;
+      const wrapped = function (role, instant) {
+        if (role === 'teacher' && !isTeacherAuthed()) {
+          document.body.classList.add('v22-student-mode');
+          document.body.classList.remove('v49-teacher-authed');
+          if (typeof window.v45OpenProfileModal === 'function') window.v45OpenProfileModal(true);
+          return;
+        }
+        return origEnter.apply(this, arguments);
+      };
+      wrapped.__v49 = true;
+      window.v40EnterRole = wrapped;
+    }
+  }
+
+  // Bọc v48HandleStudentLogin: xử lý đăng nhập Giáo viên (admin / 009119) trước, còn lại xác thực Học sinh
+  function guardLoginHandler() {
+    if (typeof window.v48HandleStudentLogin === 'function' && !window.v48HandleStudentLogin.__v49) {
+      const origStudentLogin = window.v48HandleStudentLogin;
+      const wrapped = async function () {
+        const uname = ($('v48LoginUserInput')?.value || '').trim().toLowerCase();
+        const pass = ($('v48LoginPassInput')?.value || '').trim();
+        const remember = $('v48RememberLogin') ? $('v48RememberLogin').checked : true;
+
+        if (!uname || !pass) {
+          showLoginMessage('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu!', true);
+          return;
+        }
+
+        // Trường hợp đăng nhập tài khoản Giáo viên
+        if (uname === TEACHER_USER) {
+          if (pass !== TEACHER_PASS) {
+            showLoginMessage('Sai mật khẩu tài khoản Giáo viên! Vui lòng kiểm tra lại.', true);
+            return;
+          }
+          setTeacherSession(remember);
+          $('v45ProfileModal')?.classList.remove('v45-open');
+          if (typeof window.v40EnterRole === 'function') window.v40EnterRole('teacher', true);
+          else document.body.classList.remove('v22-student-mode');
+          ensureTeacherLogoutButton();
+          if (typeof showToast === 'function') showToast('Chào mừng Giáo viên (admin) đăng nhập thành công!', 'success');
+          // Tự động tải danh sách tài khoản học sinh nếu đã nối Google Sheets
+          const refBtn = $('v48RefreshAccBtn');
+          if (refBtn) setTimeout(() => refBtn.click(), 250);
+          return;
+        }
+
+        // Trường hợp đăng nhập tài khoản Học sinh: đảm bảo xóa mọi quyền Giáo viên
+        document.body.classList.remove('v49-teacher-authed');
+        try {
+          sessionStorage.removeItem(TEACHER_SESSION_KEY);
+          localStorage.removeItem(TEACHER_SESSION_KEY);
+        } catch (_) {}
+        document.body.classList.add('v22-student-mode');
+
+        const res = await origStudentLogin.apply(this, arguments);
+        if (typeof window.v45GetCurrentStudent === 'function' && window.v45GetCurrentStudent()) {
+          document.body.classList.add('v22-student-mode');
+          const b = $('v30Body'), t = $('v30Toggle');
+          if (b) b.classList.remove('v30-hide');
+          if (t) t.textContent = '▲ Thu gọn';
+          if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+        }
+        return res;
+      };
+      wrapped.__v49 = true;
+      window.v48HandleStudentLogin = wrapped;
+    }
+  }
+
+  // Chặn mọi nỗ lực bấm #v22RoleToggle khi chưa xác thực giáo viên
+  document.addEventListener('click', function (e) {
+    const roleBtn = e.target.closest('#v22RoleToggle');
+    if (roleBtn && !isTeacherAuthed()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      document.body.classList.add('v22-student-mode');
+      if (typeof window.v45OpenProfileModal === 'function') window.v45OpenProfileModal(true);
+    }
+  }, true);
+
+  function ensureTeacherLogoutButton() {
+    const headerInner = document.querySelector('body > header:first-of-type > div');
+    if (!headerInner || $('v49TeacherLogoutBtn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'v49TeacherLogoutBtn';
+    btn.textContent = '🚪 Đăng xuất GV';
+    btn.title = 'Đăng xuất tài khoản Giáo viên';
+    btn.addEventListener('click', logoutTeacher);
+    headerInner.appendChild(btn);
+  }
+
+  function applyInitialAuthGate() {
+    guardEnterRole();
+    guardLoginHandler();
+    ensureTeacherLogoutButton();
+
+    const gate = $('v40RoleGate');
+    if (gate) gate.style.display = 'none';
+
+    if (isTeacherAuthed()) {
+      document.body.classList.add('v49-teacher-authed');
+      $('v45ProfileModal')?.classList.remove('v45-open');
+      if (typeof window.v40EnterRole === 'function') window.v40EnterRole('teacher', true);
+      else document.body.classList.remove('v22-student-mode');
+      const pinInp = $('v48AdminPinInput');
+      if (pinInp && !pinInp.value) pinInp.value = TEACHER_PASS;
+      return;
+    }
+
+    // Chưa đăng nhập Giáo viên -> khóa cứng chế độ Học sinh
+    document.body.classList.remove('v49-teacher-authed');
+    document.body.classList.add('v22-student-mode');
+
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    if (stu && stu.username) {
+      $('v45ProfileModal')?.classList.remove('v45-open');
+      if (typeof window.v40EnterRole === 'function') window.v40EnterRole('student', true);
+    } else {
+      if (typeof window.v45OpenProfileModal === 'function') window.v45OpenProfileModal(true);
+      else $('v45ProfileModal')?.classList.add('v45-open');
+    }
+  }
+
+  // Chạy sớm và chạy lại sau khi các module khác khởi tạo xong
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      applyInitialAuthGate();
+      setTimeout(applyInitialAuthGate, 450);
+    });
+  } else {
+    applyInitialAuthGate();
+    setTimeout(applyInitialAuthGate, 450);
+  }
 })();
 </script>
 </body>
