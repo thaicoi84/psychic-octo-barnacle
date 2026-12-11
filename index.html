@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="5.0-k12-fullbody-voice-custom-avatar">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="5.1-k12-mobile-audio-header-account">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
     <title>Phần mềm thi trắc nghiệm</title>
     
     <!-- Tailwind CSS CDN -->
@@ -638,14 +639,16 @@
                 </div>
             </div>
 
-            <div class="flex items-center space-x-2 sm:space-x-3">
-                <button id="btnOpenInteractiveQuiz" class="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold shadow-md shadow-emerald-900/30 flex items-center space-x-2 transition active:scale-95">
+            <div id="v51HeaderRight" class="flex items-center flex-wrap justify-end gap-1.5 sm:gap-2.5">
+                <button id="btnOpenInteractiveQuiz" class="px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold shadow-md shadow-emerald-900/30 flex items-center space-x-1.5 transition active:scale-95">
                     <i class="fa-solid fa-layer-group"></i>
                     <span class="hidden sm:inline">Danh Sách Bộ Đề</span>
                     <span id="badgeQuizCount" class="bg-emerald-700 text-white px-1.5 py-0.5 rounded-full text-[10px]">0</span>
                 </button>
 
-                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+                <div id="v51HeaderStudentBar" class="hidden items-center gap-1.5"></div>
+
+                <span id="v51SafeBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
                     Client-Side Safe
                 </span>
@@ -7007,6 +7010,53 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   /* Tắt hẳn nhân vật PNG cũ gây giật lag */
   #v30Companion { display: none !important; }
 
+  /* 0. Thanh tài khoản học sinh trên góc phải Header cạnh Danh Sách Bộ Đề */
+  body.v22-student-mode #v51SafeBadge { display: none !important; }
+  body:not(.v22-student-mode) #v51HeaderStudentBar { display: none !important; }
+  body.v24-in-exam #v51HeaderStudentBar { display: none !important; }
+  #v51HeaderStudentBar.v51-visible { display: inline-flex; }
+  .v51-hdr-user {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 6px 10px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    color: #ffffff; font-size: 12px; font-weight: 800;
+    max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .v51-hdr-sync {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 6px 9px; border-radius: 10px;
+    background: rgba(52, 211, 153, 0.25);
+    border: 1px solid rgba(110, 231, 183, 0.5);
+    color: #ecfdf5; font-size: 12px; font-weight: 800;
+    cursor: pointer; white-space: nowrap; transition: background 0.15s ease;
+  }
+  .v51-hdr-sync:hover { background: rgba(52, 211, 153, 0.4); }
+  .v51-hdr-logout {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 6px 10px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(254, 205, 211, 0.9);
+    color: #be123c; font-size: 12px; font-weight: 900;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+  .v51-hdr-logout:hover { background: #fff1f2; transform: translateY(-1px); }
+  @media (max-width: 640px) {
+    body > header:first-of-type > div { flex-wrap: wrap; gap: 8px; padding: 10px 12px !important; }
+    .v51-hdr-user { padding: 5px 8px; font-size: 11px; max-width: 108px; }
+    .v51-hdr-sync { padding: 5px 7px; font-size: 11px; }
+    .v51-hdr-logout { padding: 5px 8px; font-size: 11px; }
+    #btnOpenInteractiveQuiz { padding: 6px 9px !important; font-size: 11px !important; }
+  }
+  .v51-tap-sound-btn {
+    margin-top: 7px; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 999px;
+    background: #fef3c7; border: 1.5px solid #f59e0b; color: #92400e;
+    font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+
   /* 1. Modal Khai báo / Đổi học sinh */
   #v45ProfileModal {
     position: fixed; inset: 0; z-index: 260;
@@ -7486,12 +7536,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <!-- NHÂN VẬT ĐỒNG HÀNH TOÀN THÂN (NÚT ĐIỀU KHIỂN ẨN, BẤM VÀO NHÂN VẬT MỚI HIỆN) -->
 <div id="v45Companion">
+  <audio id="v51TtsAudio" playsinline webkit-playsinline preload="auto" style="display:none"></audio>
   <div id="v45CompanionBubble" class="v45-hidden">
     <div class="flex items-center justify-between gap-2 mb-1">
       <strong id="v45BubbleName" class="text-sky-700 text-xs font-black">MILO · BẠN ĐỒNG HÀNH</strong>
-      <button type="button" id="v45HideBubbleBtn" class="text-slate-400 hover:text-slate-700 font-black text-sm leading-none">×</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="v51ReplayBubbleBtn" class="text-sky-600 hover:text-sky-800 font-black text-xs px-1.5 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100" title="Nghe lại lời cổ vũ">🔊</button>
+        <button type="button" id="v45HideBubbleBtn" class="text-slate-400 hover:text-slate-700 font-black text-sm leading-none px-1">×</button>
+      </div>
     </div>
     <div id="v45BubbleMsg" class="font-bold text-slate-700"></div>
+    <div id="v51BubbleAudioPrompt" class="hidden">
+      <button type="button" id="v51TapToHearBtn" class="v51-tap-sound-btn">🔊 Chạm để bật tiếng nghe cổ vũ</button>
+    </div>
   </div>
   <div class="v45-comp-controls" id="v45CompControls">
     <button type="button" id="v45CheerNowBtn" class="v45-mini-btn cheer" title="Nghe lời cổ vũ">💬 Cổ vũ</button>
@@ -7963,6 +8020,88 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   let speakQueueId = 0;
   let activeAudioEl = null;
+  let activeUtterance = null;
+  let speechWatchdog = null;
+  let mobileAudioUnlocked = false;
+  let pendingMobileSpeech = null;
+  let lastBubbleMessage = '';
+  const SILENT_WAV_DATA = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+  function getSharedTtsAudio() {
+    let el = $('v51TtsAudio');
+    if (!el) {
+      el = document.createElement('audio');
+      el.id = 'v51TtsAudio';
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+      el.preload = 'auto';
+      el.style.display = 'none';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function showTapToHearPrompt(show) {
+    const el = $('v51BubbleAudioPrompt');
+    if (el) el.classList.toggle('hidden', !show);
+  }
+
+  function unlockAllMobileAudio(fromExplicitPlayBtn) {
+    unlockAudio();
+    const audio = getSharedTtsAudio();
+    if (!mobileAudioUnlocked && audio) {
+      try {
+        if (!fromExplicitPlayBtn && (audio.paused || !audio.src)) {
+          audio.muted = true;
+          audio.src = SILENT_WAV_DATA;
+          const p = audio.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              audio.pause();
+              audio.muted = false;
+              mobileAudioUnlocked = true;
+              if (pendingMobileSpeech) {
+                const queued = pendingMobileSpeech;
+                pendingMobileSpeech = null;
+                showTapToHearPrompt(false);
+                speakVietnamese(queued.text, queued.cfg);
+              }
+            }).catch(() => {
+              audio.muted = false;
+            });
+          } else {
+            audio.pause();
+            audio.muted = false;
+            mobileAudioUnlocked = true;
+          }
+        } else if (fromExplicitPlayBtn) {
+          audio.muted = false;
+          mobileAudioUnlocked = true;
+        }
+      } catch (_) {
+        try { audio.muted = false; } catch (__) {}
+      }
+    }
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.getVoices();
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      } catch (_) {}
+    }
+  }
+  window.v45UnlockMobileAudio = unlockAllMobileAudio;
+
+  // Mở khóa âm thanh tự động trên điện thoại ngay cú chạm đầu tiên của học sinh
+  ['touchstart', 'pointerdown', 'click'].forEach(evtName => {
+    document.addEventListener(evtName, function onFirstGesture(e) {
+      const isSpeakTrigger = !!(e.target && e.target.closest('#v45TestVoiceBtn, #v45CheerNowBtn, #v51ReplayBubbleBtn, #v51TapToHearBtn, #v45SaveCompBtn'));
+      unlockAllMobileAudio(isSpeakTrigger);
+      if (mobileAudioUnlocked) {
+        document.removeEventListener(evtName, onFirstGesture, true);
+      }
+    }, true);
+  });
 
   function setCompanionSpeaking(isSpeaking) {
     const comp = $('v45Companion');
@@ -7971,19 +8110,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   function stopAllSpeech() {
     speakQueueId++;
-    if (activeAudioEl) {
-      try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_) {}
-      activeAudioEl = null;
+    clearTimeout(speechWatchdog);
+    const audio = $('v51TtsAudio') || activeAudioEl;
+    if (audio) {
+      try {
+        audio.onplaying = null;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+      } catch (_) {}
     }
+    activeAudioEl = null;
+    activeUtterance = null;
     if ('speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch (_) {}
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_) {}
     }
     setCompanionSpeaking(false);
   }
 
   function computeEffectiveRate(cfg) {
     let base = Number(cfg.rate) || 1.02;
-    // Tương thích các phiên bản cũ từng lưu 1.15/1.26
     if (base > 1.18) base = 1.10;
     if (cfg.voice === 'warm') return Math.max(0.90, base - 0.03);
     if (cfg.voice === 'cheerful' || cfg.voice === 'child') return Math.min(1.14, base + 0.04);
@@ -7994,10 +8144,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function speakWithWebSpeech(normalized, cfg, myId) {
     if (!('speechSynthesis' in window)) { setCompanionSpeaking(false); return; }
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      const hadActive = synth.speaking || synth.pending;
+      if (hadActive) synth.cancel();
+      if (synth.paused) synth.resume();
+
       const chosenVoice = pickBestWebSpeechVoice(cfg);
       const isNeural = chosenVoice && /natural|online|google/i.test(chosenVoice.name || '');
-      const chunks = splitExpressiveChunks(normalized);
+      // Trên điện thoại, đọc liền 1 câu ngắn để iOS Safari không chặn các đoạn sau setTimeout
+      const chunks = (IS_MOBILE && normalized.length <= 240)
+        ? [{ text: normalized, pause: 0 }]
+        : splitExpressiveChunks(normalized);
       const baseRate = computeEffectiveRate(cfg);
       let idx = 0;
 
@@ -8011,7 +8168,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         utt.lang = 'vi-VN';
         if (chosenVoice) utt.voice = chosenVoice;
 
-        // Giữ cao độ tự nhiên, không bóp méo giọng đọc
         let pitch = 1.0;
         if (!isNeural) {
           if (cfg.voice === 'cheerful' || cfg.voice === 'child') pitch = 1.08;
@@ -8024,33 +8180,55 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
         utt.pitch = pitch;
         utt.rate = baseRate;
-        utt.onstart = () => { if (myId === speakQueueId) setCompanionSpeaking(true); };
+        utt.volume = 1.0;
+        activeUtterance = utt;
+
+        clearTimeout(speechWatchdog);
+        speechWatchdog = setTimeout(() => {
+          if (myId === speakQueueId) setCompanionSpeaking(false);
+        }, Math.max(8000, item.text.length * 140));
+
+        utt.onstart = () => {
+          if (myId === speakQueueId) {
+            showTapToHearPrompt(false);
+            setCompanionSpeaking(true);
+          }
+        };
         utt.onend = () => {
+          clearTimeout(speechWatchdog);
           if (myId !== speakQueueId) return;
           if (idx < chunks.length) setTimeout(next, item.pause);
           else setCompanionSpeaking(false);
         };
-        utt.onerror = () => { if (myId === speakQueueId) setCompanionSpeaking(false); };
-        window.speechSynthesis.speak(utt);
+        utt.onerror = () => {
+          clearTimeout(speechWatchdog);
+          if (myId === speakQueueId) setCompanionSpeaking(false);
+        };
+        synth.speak(utt);
       };
-      next();
+
+      // Chrome trên Android có lỗi nuốt câu mới nếu gọi speak ngay lập tức sau cancel()
+      if (hadActive && IS_MOBILE) setTimeout(next, 65);
+      else next();
     } catch (_) {
       setCompanionSpeaking(false);
     }
   }
 
-  function playGoogleNeuralChunk(text, rate, onDone, onFail) {
+  function playGoogleNeuralChunk(text, rate, myId, onDone, onFail, onAutoplayBlocked) {
     const urls = [
       `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encodeURIComponent(text)}`,
       `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(text)}`
     ];
     let tryIdx = 0;
+    const audio = getSharedTtsAudio();
 
     const attempt = () => {
+      if (myId !== speakQueueId) return;
       if (tryIdx >= urls.length) { onFail(); return; }
-      const audio = new Audio();
-      audio.preload = 'auto';
-      try { audio.referrerPolicy = 'no-referrer'; } catch (_) {}
+
+      audio.muted = false;
+      audio.volume = 1.0;
       audio.src = urls[tryIdx++];
       audio.playbackRate = Math.max(0.88, Math.min(1.18, rate));
       try {
@@ -8061,29 +8239,48 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
       let settled = false;
       const failTimer = setTimeout(() => {
-        if (!settled) {
+        if (!settled && myId === speakQueueId) {
           settled = true;
-          try { audio.pause(); audio.src = ''; } catch (_) {}
+          try { audio.pause(); } catch (_) {}
           attempt();
         }
-      }, 2600);
+      }, 4500);
 
-      audio.onplaying = () => { clearTimeout(failTimer); setCompanionSpeaking(true); };
+      audio.onplaying = () => {
+        clearTimeout(failTimer);
+        mobileAudioUnlocked = true;
+        showTapToHearPrompt(false);
+        if (myId === speakQueueId) setCompanionSpeaking(true);
+      };
       audio.onended = () => {
         clearTimeout(failTimer);
-        if (!settled) { settled = true; onDone(); }
+        if (!settled && myId === speakQueueId) {
+          settled = true;
+          onDone();
+        }
       };
       audio.onerror = () => {
         clearTimeout(failTimer);
-        if (!settled) { settled = true; attempt(); }
+        if (!settled && myId === speakQueueId) {
+          settled = true;
+          attempt();
+        }
       };
 
       activeAudioEl = audio;
+      try { audio.load(); } catch (_) {}
       const p = audio.play();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => {
+        p.catch(err => {
           clearTimeout(failTimer);
-          if (!settled) { settled = true; attempt(); }
+          if (settled || myId !== speakQueueId) return;
+          settled = true;
+          const isAutoplayErr = err && (err.name === 'NotAllowedError' || /notallowed|user didn't interact|gesture/i.test(String(err.message || err)));
+          if (isAutoplayErr && onAutoplayBlocked) {
+            onAutoplayBlocked();
+          } else {
+            attempt();
+          }
         });
       }
     };
@@ -8100,22 +8297,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const cfg = overrideCfg || getCompConfig();
     const engine = cfg.engine || 'ai';
 
-    // Nếu học sinh chọn giọng có sẵn trên thiết bị -> dùng Web Speech trực tiếp
     if (engine === 'device') {
       speakWithWebSpeech(normalized, cfg, myId);
       return;
     }
 
-    // Chế độ Giọng AI truyền cảm:
-    // 1. Ưu tiên giọng Azure Neural Online tích hợp sẵn trên Microsoft Edge (Hoài My / Nam Minh)
+    // 1. Ưu tiên giọng Azure Neural Online tích hợp sẵn trên Microsoft Edge
     const neuralSys = findNeuralSystemVoice(cfg.voice);
     if (neuralSys) {
       speakWithWebSpeech(normalized, { ...cfg, engine: 'device', deviceVoiceName: neuralSys.name }, myId);
       return;
     }
 
-    // 2. Trên Chrome / Safari / Điện thoại -> phát giọng AI Neural Google qua <audio> (mượt & truyền cảm)
-    // Nếu offline hoặc mạng chặn -> tự động chuyển sang giọng trên thiết bị không bị im lặng
+    // 2. Phát giọng AI Neural Google qua thẻ <audio playsinline> cố định (tương thích iPhone & Android)
     const chunks = splitExpressiveChunks(normalized);
     const rate = computeEffectiveRate(cfg);
     let idx = 0;
@@ -8130,6 +8324,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       playGoogleNeuralChunk(
         item.text,
         rate,
+        myId,
         () => {
           if (myId !== speakQueueId) return;
           if (idx < chunks.length) setTimeout(playNext, item.pause);
@@ -8137,9 +8332,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         },
         () => {
           if (myId !== speakQueueId) return;
-          // Fallback mượt mà cho phần còn lại
+          // Mạng bị chặn / mất mạng -> tự chuyển sang giọng thiết bị
           const rest = [item.text, ...chunks.slice(idx).map(c => c.text)].join(' ');
           speakWithWebSpeech(rest, cfg, myId);
+        },
+        () => {
+          // Điện thoại chặn tự phát trước cú chạm đầu tiên -> hiện nút chạm nghe và tự đọc ở cú chạm tới
+          if (myId !== speakQueueId) return;
+          setCompanionSpeaking(false);
+          pendingMobileSpeech = { text, cfg };
+          showTapToHearPrompt(true);
         }
       );
     };
@@ -8147,14 +8349,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   let bubbleHideTimer = null;
-  function companionSay(message, shouldSpeak = true, durationMs = 8000) {
+  function companionSay(message, shouldSpeak = true, durationMs = 8500) {
     const bubble = $('v45CompanionBubble');
     const nameEl = $('v45BubbleName');
     const msgEl = $('v45BubbleMsg');
     if (!bubble || !msgEl) return;
+    lastBubbleMessage = message;
     const cfg = getCompConfig();
     if (nameEl) nameEl.textContent = (cfg.name || 'Milo').toUpperCase() + ' · BẠN ĐỒNG HÀNH';
     msgEl.textContent = message;
+    showTapToHearPrompt(false);
     bubble.classList.remove('v45-hidden');
     clearTimeout(bubbleHideTimer);
     bubbleHideTimer = setTimeout(() => bubble.classList.add('v45-hidden'), durationMs);
@@ -8269,7 +8473,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     // Mở khóa âm thanh khi bấm các nút thi
     if (e.target.closest('#btnOpenInteractiveQuiz, button[onclick^="launchExamSet"], button[onclick^="submitQuizConfirm"], button[onclick^="selectQuizOption"]')) {
-      unlockAudio();
+      unlockAllMobileAudio(false);
     }
   }, true);
 
@@ -8349,17 +8553,31 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const welcomeEl = home.querySelector('.v25-welcome');
     const subEl = home.querySelector('.v25-sub');
     if (welcomeEl) welcomeEl.innerHTML = `Xin chào <span class="text-amber-300">${esc(stuName)}</span>${esc(stuClass)}! 👋`;
+    // Hiển thị Tài khoản + Đồng bộ + Đăng xuất gọn gàng trên góc phải thanh tiêu đề (cạnh Danh Sách Bộ Đề)
+    const hdrBar = $('v51HeaderStudentBar');
+    if (hdrBar) {
+      if (stu && stu.username) {
+        const hasCloud = !!(window.v46GetCloudUrl && window.v46GetCloudUrl());
+        hdrBar.innerHTML = `
+          <span class="v51-hdr-user" title="${esc(stu.name)}${stu.className ? ' · ' + esc(stu.className) : ''} (@${esc(stu.username)})">👤 @${esc(stu.username)}</span>
+          ${hasCloud ? `<button type="button" onclick="window.v48SyncCurrentSession(false)" class="v51-hdr-sync" title="Đồng bộ thành tích & điểm sao">🔄<span class="hidden md:inline"> Đồng bộ</span></button>` : ''}
+          <button type="button" onclick="window.v48LogoutStudent()" class="v51-hdr-logout" title="Đăng xuất tài khoản học sinh">🚪 Đăng xuất</button>
+        `;
+        hdrBar.classList.remove('hidden');
+        hdrBar.classList.add('v51-visible');
+      } else {
+        hdrBar.innerHTML = '';
+        hdrBar.classList.add('hidden');
+        hdrBar.classList.remove('v51-visible');
+      }
+    }
+
     if (subEl) {
       subEl.innerHTML = `
         <div class="flex flex-wrap items-center gap-2 mt-2">
           <span class="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black">${lv.title}</span>
           <span class="px-3 py-1 rounded-full bg-amber-400/25 border border-amber-300/50 text-amber-100 text-xs font-black">⭐ ${totalStars} sao</span>
           <span class="px-3 py-1 rounded-full bg-emerald-400/25 border border-emerald-300/40 text-emerald-100 text-xs font-black">🔥 ${uniqueDays} ngày chăm chỉ</span>
-          ${stu && stu.username ? `<span class="px-2.5 py-1 rounded-full bg-sky-900/35 border border-white/25 text-sky-100 text-[11px] font-extrabold">👤 @${esc(stu.username)}</span>` : ''}
-          ${window.v46GetCloudUrl && window.v46GetCloudUrl() ? `<button type="button" onclick="window.v48SyncCurrentSession(false)" class="px-3 py-1 rounded-full bg-emerald-400/90 hover:bg-emerald-300 text-emerald-950 text-xs font-black shadow-sm transition">🔄 Đồng bộ</button>` : ''}
-          <button type="button" onclick="window.v48LogoutStudent()" class="px-3 py-1 rounded-full bg-white text-rose-700 hover:bg-rose-50 text-xs font-black shadow-sm transition">
-            🚪 Đăng xuất
-          </button>
         </div>
         <div class="mt-3 max-w-md">
           <div class="flex justify-between text-[11px] font-bold text-sky-100 mb-1">
@@ -8761,12 +8979,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     });
 
     $('v45TestVoiceBtn').onclick = () => {
+      unlockAllMobileAudio(true);
       const draft = collectDraftConfig();
       setVoiceOn(true);
       speakVietnamese(`Chào ${getStudentNameOrDefault()} nhé! Mình là ${draft.name}, người bạn đồng hành của em. Cố gắng lên, hôm nay chúng mình cùng đạt thật nhiều điểm 10 nào!`, draft);
     };
 
     $('v45SaveCompBtn').onclick = () => {
+      unlockAllMobileAudio(true);
       const newCfg = collectDraftConfig();
       saveCompConfig(newCfg);
       renderCompanionAvatar();
@@ -8913,6 +9133,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const loginBtn = $('v48LoginSubmitBtn');
     if (loginBtn) {
       loginBtn.addEventListener('click', () => {
+        unlockAllMobileAudio(false);
         if (typeof window.v48HandleStudentLogin === 'function') window.v48HandleStudentLogin();
       });
     }
@@ -8968,12 +9189,33 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const next = !isVoiceOn();
       setVoiceOn(next);
       if (!next) stopAllSpeech();
+      else unlockAllMobileAudio(true);
       renderCompanionAvatar();
       clearTimeout(menuAutoHideTimer);
       menuAutoHideTimer = setTimeout(closeCompanionMenu, 4500);
       if (next) companionSay(`Mình đã bật tiếng lại rồi nè, ${getStudentNameOrDefault()} ơi!`, true, 4500);
     });
+    $('v51ReplayBubbleBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      unlockAllMobileAudio(true);
+      setVoiceOn(true);
+      renderCompanionAvatar();
+      const msg = lastBubbleMessage || ($('v45BubbleMsg')?.textContent || '').trim();
+      if (msg) speakVietnamese(msg);
+    });
+    $('v51TapToHearBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      unlockAllMobileAudio(true);
+      setVoiceOn(true);
+      renderCompanionAvatar();
+      showTapToHearPrompt(false);
+      const queued = pendingMobileSpeech;
+      pendingMobileSpeech = null;
+      const msg = (queued && queued.text) || lastBubbleMessage || ($('v45BubbleMsg')?.textContent || '').trim();
+      if (msg) speakVietnamese(msg, queued && queued.cfg);
+    });
     $('v45CheerNowBtn')?.addEventListener('click', () => {
+      unlockAllMobileAudio(true);
       closeCompanionMenu();
       const stuName = getStudentNameOrDefault();
       const tips = [
