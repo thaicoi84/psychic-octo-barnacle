@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.9-k12-strict-teacher-auth">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="5.0-k12-fullbody-voice-custom-avatar">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7092,92 +7092,258 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   .v45-bar-bg { height: 7px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin-top: 5px; }
   .v45-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0ea5e9, #10b981); }
 
-  /* 3. Nhân vật đồng hành SVG siêu nhẹ (#v45Companion) */
+  /* 3. Nhân vật đồng hành FULL-BODY sống động, tự nhiên (#v45Companion) */
   #v45Companion {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    right: 14px;
+    bottom: 10px;
     z-index: 220;
     display: none;
     flex-direction: column;
     align-items: flex-end;
-    gap: 8px;
+    gap: 6px;
     pointer-events: none;
     font-family: 'Nunito', 'Inter', system-ui, sans-serif;
   }
   body.v22-student-mode #v45Companion { display: flex; }
+
+  /* Khung thoại cổ vũ */
   #v45CompanionBubble {
     pointer-events: auto;
-    width: min(290px, calc(100vw - 32px));
-    background: #ffffff;
+    width: min(300px, calc(100vw - 28px));
+    background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
     border: 2.5px solid #38bdf8;
-    border-radius: 20px;
-    padding: 12px 14px;
-    box-shadow: 0 12px 28px rgba(14, 116, 144, 0.2);
-    font-size: 13px; line-height: 1.5; color: #1e293b;
+    border-radius: 22px;
+    padding: 12px 15px;
+    box-shadow: 0 14px 32px rgba(14, 116, 144, 0.22);
+    font-size: 13px; line-height: 1.55; color: #1e293b;
     position: relative;
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    animation: v45PopIn 0.22s cubic-bezier(.2,.85,.3,1);
   }
-  #v45CompanionBubble.v45-hidden {
-    display: none;
-  }
+  #v45CompanionBubble.v45-hidden { display: none; }
   #v45CompanionBubble::after {
-    content: ""; position: absolute; right: 26px; bottom: -9px;
-    width: 14px; height: 14px; background: #ffffff;
+    content: ""; position: absolute; right: 38px; bottom: -9px;
+    width: 14px; height: 14px; background: #f0f9ff;
     border-right: 2.5px solid #38bdf8; border-bottom: 2.5px solid #38bdf8;
     transform: rotate(45deg);
   }
-  #v45AvatarBtn {
-    pointer-events: auto;
-    width: 74px; height: 74px;
-    border-radius: 24px;
-    background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%);
-    border: 3px solid #38bdf8;
-    box-shadow: 0 10px 24px rgba(14, 165, 233, 0.28);
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; padding: 6px;
-    will-change: transform;
-    transition: transform 0.16s ease;
-  }
-  #v45AvatarBtn:hover { transform: translateY(-3px) scale(1.04); }
-  #v45AvatarBtn svg { width: 100%; height: 100%; display: block; }
-  body.v24-in-exam #v45AvatarBtn { width: 54px; height: 54px; border-radius: 999px; }
+
+  /* Thanh công cụ ẩn mặc định - chỉ trượt ra khi học sinh bấm vào nhân vật */
   .v45-comp-controls {
+    pointer-events: none;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border: 2px solid #bae6fd;
+    border-radius: 999px;
+    padding: 5px 7px;
+    box-shadow: 0 10px 26px rgba(14, 116, 144, 0.22);
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+    visibility: hidden;
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(.2,.85,.3,1), visibility 0.2s;
+  }
+  #v45Companion.v45-menu-open .v45-comp-controls {
     pointer-events: auto;
-    display: flex; gap: 6px; align-items: center;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    visibility: visible;
   }
   .v45-mini-btn {
-    padding: 5px 9px; border-radius: 999px;
-    background: #ffffff; border: 1.5px solid #bae6fd;
-    color: #0369a1; font-size: 11px; font-weight: 800;
-    cursor: pointer; box-shadow: 0 4px 10px rgba(15,23,42,0.08);
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #f0f9ff;
+    border: 1.5px solid #bae6fd;
+    color: #0369a1;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+    white-space: nowrap;
   }
-  .v45-mini-btn:hover { background: #e0f2fe; }
+  .v45-mini-btn:hover { background: #e0f2fe; transform: translateY(-1px); }
+  .v45-mini-btn:active { transform: scale(0.96); }
+  .v45-mini-btn.cheer { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .v45-mini-btn.cheer:hover { background: #fde68a; }
 
-  /* Modal chọn nhân vật đồng hành */
+  /* Nút nhân vật toàn thân trong suốt - đứng tự nhiên trên góc màn hình */
+  #v45AvatarBtn {
+    pointer-events: auto;
+    width: 112px;
+    height: 148px;
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    outline: none;
+    filter: drop-shadow(0 10px 14px rgba(15, 23, 42, 0.2));
+    transition: transform 0.2s cubic-bezier(.2,.85,.3,1), filter 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #v45AvatarBtn:hover {
+    transform: translateY(-4px) scale(1.04);
+    filter: drop-shadow(0 14px 18px rgba(14, 165, 233, 0.3));
+  }
+  #v45AvatarBtn:active { transform: scale(0.96); }
+  #v45AvatarBtn svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  /* Ảnh nhân vật yêu thích do học sinh tự tải lên */
+  .v45-custom-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+    animation: v45IdleFloat 3.6s ease-in-out infinite;
+    transform-origin: bottom center;
+  }
+  .v45-custom-img.v45-framed {
+    width: 104px;
+    height: 132px;
+    object-fit: cover;
+    border-radius: 26px;
+    border: 3.5px solid #ffffff;
+    box-shadow: 0 8px 22px rgba(14, 165, 233, 0.28), 0 0 0 2px #38bdf8;
+    background: #ffffff;
+  }
+
+  /* Chuyển động tự nhiên cho toàn thân nhân vật SVG */
+  .v45-body-anim {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: v45IdleFloat 3.4s ease-in-out infinite;
+  }
+  .v45-eyes {
+    transform-box: fill-box;
+    transform-origin: center center;
+    animation: v45EyeBlink 4.4s infinite;
+  }
+  .v45-arm-wave {
+    transform-box: fill-box;
+    transform-origin: 20% 20%;
+    animation: v45ArmWave 3.2s ease-in-out infinite;
+  }
+  .v45-tail {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: v45TailWag 2.4s ease-in-out infinite;
+  }
+  .v45-mouth-talk {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center center;
+  }
+
+  /* Trạng thái đang nói chuyện / cổ vũ: nhún vui tươi + mấp máy miệng */
+  #v45Companion.v45-speaking .v45-body-anim,
+  #v45Companion.v45-speaking .v45-custom-img {
+    animation: v45SpeakBounce 0.55s ease-in-out infinite;
+  }
+  #v45Companion.v45-speaking .v45-mouth-idle { opacity: 0; }
+  #v45Companion.v45-speaking .v45-mouth-talk {
+    opacity: 1;
+    animation: v45MouthMove 0.28s ease-in-out infinite alternate;
+  }
+  #v45Companion.v45-speaking .v45-arm-wave {
+    animation: v45ArmWaveFast 0.45s ease-in-out infinite;
+  }
+
+  @keyframes v45IdleFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg) scaleY(1); }
+    50% { transform: translateY(-4.5px) rotate(1.2deg) scaleY(1.015); }
+  }
+  @keyframes v45SpeakBounce {
+    0%, 100% { transform: translateY(0) scale(1, 1); }
+    45% { transform: translateY(-7px) scale(1.02, 0.99); }
+  }
+  @keyframes v45EyeBlink {
+    0%, 44%, 48%, 92%, 96%, 100% { transform: scaleY(1); }
+    46%, 94% { transform: scaleY(0.08); }
+  }
+  @keyframes v45ArmWave {
+    0%, 100% { transform: rotate(0deg); }
+    30% { transform: rotate(-16deg); }
+    60% { transform: rotate(4deg); }
+  }
+  @keyframes v45ArmWaveFast {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(-28deg); }
+  }
+  @keyframes v45TailWag {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(12deg); }
+  }
+  @keyframes v45MouthMove {
+    from { transform: scaleY(0.45); }
+    to { transform: scaleY(1.15); }
+  }
+
+  /* Khi đang làm bài thi hoặc trên màn hình nhỏ -> thu gọn vừa vặn không che chữ */
+  body.v24-in-exam #v45AvatarBtn { width: 76px; height: 100px; }
+  body.v24-in-exam .v45-custom-img.v45-framed { width: 72px; height: 92px; border-radius: 18px; }
+  @media (max-width: 640px) {
+    #v45Companion { right: 8px; bottom: 8px; }
+    #v45AvatarBtn { width: 88px; height: 116px; }
+    .v45-custom-img.v45-framed { width: 82px; height: 104px; border-radius: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .v45-body-anim, .v45-eyes, .v45-arm-wave, .v45-tail, .v45-custom-img { animation: none !important; }
+  }
+
+  /* Modal chọn nhân vật đồng hành & ảnh yêu thích */
   #v45CompanionModal {
     position: fixed; inset: 0; z-index: 265;
-    background: rgba(15, 23, 42, 0.55);
+    background: rgba(15, 23, 42, 0.58);
     backdrop-filter: blur(5px);
     display: none; align-items: center; justify-content: center;
-    padding: 16px;
+    padding: 14px;
     font-family: 'Nunito', 'Inter', system-ui, sans-serif;
   }
   #v45CompanionModal.v45-open { display: flex; }
+  #v45CompanionModal .v45-modal-box {
+    max-height: 92vh;
+    overflow-y: auto;
+  }
   .v45-char-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 10px 0;
   }
   .v45-char-item {
-    border: 2px solid #e2e8f0; border-radius: 18px; padding: 10px 6px;
+    border: 2px solid #e2e8f0; border-radius: 18px; padding: 8px 6px 6px;
     background: #f8fafc; cursor: pointer; text-align: center;
     transition: all 0.15s ease;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   }
-  .v45-char-item:hover { border-color: #38bdf8; background: #f0f9ff; }
+  .v45-char-item:hover { border-color: #38bdf8; background: #f0f9ff; transform: translateY(-2px); }
   .v45-char-item.selected {
     border-color: #0284c7; background: #e0f2fe;
     box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
   }
-  .v45-char-item svg { width: 54px; height: 54px; margin: 0 auto 4px; display: block; }
+  .v45-char-item svg { width: 64px; height: 84px; margin: 0 auto 3px; display: block; }
+  .v45-char-item img { width: 64px; height: 80px; object-fit: contain; border-radius: 12px; margin: 0 auto 4px; display: block; }
+
+  .v45-custom-upload-box {
+    background: linear-gradient(135deg, #fdf4ff 0%, #eff6ff 100%);
+    border: 2px dashed #c084fc;
+    border-radius: 18px;
+    padding: 11px 12px;
+    margin: 10px 0;
+  }
 
   /* Banner thăng hạng sao */
   .v45-levelup-banner {
@@ -7229,37 +7395,88 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   </div>
 </div>
 
-<!-- MODAL CHỌN NHÂN VẬT ĐỒNG HÀNH & ĐẶT TÊN -->
+<!-- MODAL CHỌN NHÂN VẬT ĐỒNG HÀNH, ẢNH YÊU THÍCH & GIỌNG ĐỌC TRUYỀN CẢM -->
 <div id="v45CompanionModal" role="dialog" aria-modal="true" aria-label="Chọn nhân vật đồng hành">
-  <div class="v45-modal-box" style="max-width:500px">
+  <div class="v45-modal-box" style="max-width:540px">
     <div class="flex items-center justify-between mb-2">
-      <h3 class="text-lg font-black text-sky-900">✨ Chọn bạn đồng hành của em</h3>
+      <h3 class="text-lg font-black text-sky-900">✨ Chọn bạn đồng hành &amp; Giọng nói</h3>
       <button type="button" id="v45CloseCompModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">×</button>
     </div>
-    <p class="text-xs text-slate-500 font-semibold">Chọn nhân vật yêu thích, đặt tên và chọn giọng nói cổ vũ nhé!</p>
+    <p class="text-xs text-slate-500 font-semibold">Chọn nhân vật toàn thân dễ thương hoặc tải ảnh yêu thích của riêng em!</p>
+
     <div id="v45CharGrid" class="v45-char-grid"></div>
+
+    <!-- Khu vực tải ảnh yêu thích làm nhân vật đồng hành -->
+    <div class="v45-custom-upload-box">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="v45CustomPreviewThumb" class="w-12 h-14 rounded-xl bg-white border border-purple-200 flex items-center justify-center overflow-hidden shrink-0 text-xl">🖼️</div>
+          <div class="min-w-0">
+            <div class="text-xs font-black text-purple-900">Thêm ảnh yêu thích của em</div>
+            <div class="text-[11px] text-slate-600 font-semibold">Ảnh chibi, anime, thú cưng hoặc ảnh PNG tách nền</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="v45CustomImgInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+          <button type="button" id="v45PickCustomImgBtn" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold shadow-sm transition">📸 Chọn ảnh</button>
+          <button type="button" id="v45ClearCustomImgBtn" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-extrabold transition" title="Xóa ảnh tùy chỉnh">🗑️</button>
+        </div>
+      </div>
+      <div id="v45CustomStyleRow" class="hidden mt-2 pt-2 border-t border-purple-200/70 flex items-center justify-between gap-2 flex-wrap">
+        <span class="text-[11px] font-extrabold text-purple-800">Kiểu hiển thị ảnh:</span>
+        <div class="flex gap-1.5">
+          <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-purple-200">
+            <input type="radio" name="v45CustomFrame" value="free" checked class="accent-purple-600"> Tự do (PNG tách nền)
+          </label>
+          <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-purple-200">
+            <input type="radio" name="v45CustomFrame" value="framed" class="accent-purple-600"> Khung thẻ bo góc
+          </label>
+        </div>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
       <div>
-        <label class="block text-xs font-extrabold text-slate-700 mb-1">Đặt tên cho nhân vật:</label>
-        <input id="v45CompNameInput" type="text" maxlength="20" placeholder="VD: Bông, Milo, Bi..." class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 outline-none focus:border-sky-500">
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Đặt tên cho bạn đồng hành:</label>
+        <input id="v45CompNameInput" type="text" maxlength="20" placeholder="VD: Bông, Milo, Doraemon..." class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 outline-none focus:border-sky-500 bg-white">
       </div>
       <div>
-        <label class="block text-xs font-extrabold text-slate-700 mb-1">Giọng đọc cổ vũ:</label>
-        <select id="v45CompVoiceSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
-          <option value="child">🧒 Giọng trẻ em tươi vui</option>
-          <option value="female">👧 Giọng nữ dịu dàng</option>
-          <option value="male">👦 Giọng nam năng động</option>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Công nghệ giọng đọc:</label>
+        <select id="v45CompEngineSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
+          <option value="ai">✨ Giọng AI truyền cảm (Khuyên dùng)</option>
+          <option value="device">🎙️ Giọng đọc có sẵn trên máy</option>
         </select>
       </div>
     </div>
-    <div class="mt-2.5">
-      <label class="block text-xs font-extrabold text-slate-700 mb-1">Tốc độ đọc:</label>
-      <select id="v45CompRateSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
-        <option value="1.05">🐢 Vừa phải, rõ ràng</option>
-        <option value="1.15" selected>✨ Tự nhiên, tươi vui (Khuyên dùng)</option>
-        <option value="1.26">⚡ Nhanh, sôi nổi</option>
-      </select>
+
+    <div id="v45DeviceVoiceWrap" class="hidden mt-2">
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">Chọn giọng tiếng Việt trên thiết bị:</label>
+      <select id="v45DeviceVoiceSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-bold text-slate-800 bg-white outline-none focus:border-sky-500"></select>
     </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2.5">
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Phong cách truyền cảm:</label>
+        <select id="v45CompVoiceSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
+          <option value="warm">💖 Dịu dàng, ấm áp</option>
+          <option value="cheerful">🌟 Nhí nhảnh, tươi vui</option>
+          <option value="energetic">🚀 Năng động, hào hứng</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Nhịp độ giọng nói:</label>
+        <select id="v45CompRateSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
+          <option value="0.94">🐢 Chậm rãi, truyền cảm</option>
+          <option value="1.02" selected>✨ Tự nhiên, cân đối (Khuyên dùng)</option>
+          <option value="1.10">⚡ Tươi vui, nhanh nhẹn</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="v45VoiceEngineHint" class="mt-2 text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5">
+      ✨ Tự động ưu tiên giọng AI Neural tự nhiên, ngắt nghỉ theo dấu câu đầy cảm xúc.
+    </div>
+
     <div class="flex gap-2 mt-4">
       <button type="button" id="v45TestVoiceBtn" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black">🔊 Nghe thử</button>
       <button type="button" id="v45SaveCompBtn" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black border-b-4 border-sky-700">Lưu bạn đồng hành</button>
@@ -7267,7 +7484,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   </div>
 </div>
 
-<!-- NHÂN VẬT ĐỒNG HÀNH SVG SIÊU NHẸ -->
+<!-- NHÂN VẬT ĐỒNG HÀNH TOÀN THÂN (NÚT ĐIỀU KHIỂN ẨN, BẤM VÀO NHÂN VẬT MỚI HIỆN) -->
 <div id="v45Companion">
   <div id="v45CompanionBubble" class="v45-hidden">
     <div class="flex items-center justify-between gap-2 mb-1">
@@ -7276,11 +7493,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     </div>
     <div id="v45BubbleMsg" class="font-bold text-slate-700"></div>
   </div>
-  <div class="v45-comp-controls">
+  <div class="v45-comp-controls" id="v45CompControls">
+    <button type="button" id="v45CheerNowBtn" class="v45-mini-btn cheer" title="Nghe lời cổ vũ">💬 Cổ vũ</button>
     <button type="button" id="v45VoiceToggleBtn" class="v45-mini-btn" title="Bật/tắt giọng nói cổ vũ">🔊 Tiếng: Bật</button>
-    <button type="button" id="v45OpenCompPickerBtn" class="v45-mini-btn" title="Đổi nhân vật & đặt tên">🎨 Đổi bạn</button>
+    <button type="button" id="v45OpenCompPickerBtn" class="v45-mini-btn" title="Đổi nhân vật, thêm ảnh & giọng đọc">🎨 Đổi bạn</button>
   </div>
-  <button type="button" id="v45AvatarBtn" title="Bấm để nghe lời cổ vũ"></button>
+  <button type="button" id="v45AvatarBtn" title="Bấm vào bạn đồng hành để mở tùy chọn"></button>
 </div>
 
 <script id="v45-student-hub-script">
@@ -7299,44 +7517,310 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const readJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; } };
   const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
 
-  /* ==================== 1. 6 NHÂN VẬT SVG VECTOR SIÊU NHẸ ==================== */
+  /* ==================== 1. 6 NHÂN VẬT TOÀN THÂN CHIBI SVG SỐNG ĐỘNG + ẢNH TÙY CHỈNH ==================== */
   const CHARACTERS = [
     {
-      id: 'girl', label: 'Bé Gái', defaultName: 'Mây', defaultVoice: 'female',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#fce7f3"/><circle cx="24" cy="40" r="13" fill="#7c2d12"/><circle cx="76" cy="40" r="13" fill="#7c2d12"/><circle cx="50" cy="54" r="28" fill="#fed7aa"/><path d="M22 48 Q50 18 78 48 Q74 24 50 22 Q26 24 22 48Z" fill="#7c2d12"/><circle cx="39" cy="54" r="4" fill="#1e293b"/><circle cx="61" cy="54" r="4" fill="#1e293b"/><circle cx="40.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="62.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="32" cy="61" r="4.5" fill="#fda4af" opacity=".7"/><circle cx="68" cy="61" r="4.5" fill="#fda4af" opacity=".7"/><path d="M42 64 Q50 72 58 64" stroke="#be123c" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      id: 'girl', label: 'Bé Gái', defaultName: 'Mây', defaultVoice: 'warm',
+      svg: `<svg viewBox="0 0 140 190" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="70" cy="181" rx="34" ry="7" fill="rgba(15,23,42,0.14)"/>
+        <g class="v45-body-anim">
+          <!-- Tóc buộc 2 bên mềm mại -->
+          <circle cx="30" cy="60" r="17" fill="#6b2c1a"/>
+          <circle cx="110" cy="60" r="17" fill="#6b2c1a"/>
+          <path d="M22 68 Q14 96 28 110 Q38 96 36 74Z" fill="#6b2c1a"/>
+          <path d="M118 68 Q126 96 112 110 Q102 96 104 74Z" fill="#6b2c1a"/>
+          <!-- Nơ tóc màu san hô -->
+          <circle cx="36" cy="48" r="6" fill="#fb7185"/><circle cx="104" cy="48" r="6" fill="#fb7185"/>
+          <!-- Chân & giày học sinh -->
+          <rect x="54" y="144" width="11" height="24" rx="5.5" fill="#fed7aa"/>
+          <rect x="75" y="144" width="11" height="24" rx="5.5" fill="#fed7aa"/>
+          <rect x="54" y="156" width="11" height="12" rx="3" fill="#ffffff"/>
+          <rect x="75" y="156" width="11" height="12" rx="3" fill="#ffffff"/>
+          <ellipse cx="58" cy="171" rx="9" ry="5.5" fill="#be123c"/>
+          <ellipse cx="82" cy="171" rx="9" ry="5.5" fill="#be123c"/>
+          <!-- Tay trái cầm ngôi sao nhỏ -->
+          <path d="M44 106 Q28 118 33 134" stroke="#fed7aa" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <!-- Tay phải vẫy chào -->
+          <g class="v45-arm-wave">
+            <path d="M96 105 Q116 94 119 76" stroke="#fed7aa" stroke-width="11" stroke-linecap="round" fill="none"/>
+            <circle cx="119" cy="74" r="6.5" fill="#fed7aa"/>
+          </g>
+          <!-- Váy đồng phục xanh da trời xinh xắn -->
+          <path d="M46 102 Q70 96 94 102 L103 148 Q70 156 37 148 Z" fill="#38bdf8"/>
+          <path d="M44 102 L70 120 L96 102 L90 96 L50 96 Z" fill="#ffffff"/>
+          <path d="M65 113 L70 128 L75 113 Z" fill="#fb7185"/>
+          <circle cx="70" cy="113" r="4" fill="#e11d48"/>
+          <!-- Cổ & đầu -->
+          <rect x="63" y="88" width="14" height="13" rx="6" fill="#fed7aa"/>
+          <circle cx="70" cy="62" r="33" fill="#fed7aa"/>
+          <!-- Tóc mái -->
+          <path d="M35 60 Q36 24 70 23 Q104 24 105 60 Q94 40 70 43 Q46 40 35 60Z" fill="#6b2c1a"/>
+          <path d="M56 32 Q66 44 74 30" fill="#6b2c1a"/>
+          <!-- Đôi mắt chớp tự nhiên -->
+          <g class="v45-eyes">
+            <ellipse cx="56" cy="64" rx="5" ry="6" fill="#1e293b"/>
+            <ellipse cx="84" cy="64" rx="5" ry="6" fill="#1e293b"/>
+            <circle cx="58" cy="61.5" r="2" fill="#ffffff"/>
+            <circle cx="86" cy="61.5" r="2" fill="#ffffff"/>
+            <circle cx="54.5" cy="66" r="1" fill="#ffffff"/>
+            <circle cx="82.5" cy="66" r="1" fill="#ffffff"/>
+          </g>
+          <!-- Má hồng -->
+          <ellipse cx="46" cy="72" rx="6" ry="3.6" fill="#fda4af" opacity="0.72"/>
+          <ellipse cx="94" cy="72" rx="6" ry="3.6" fill="#fda4af" opacity="0.72"/>
+          <!-- Miệng cười & miệng nói -->
+          <path class="v45-mouth-idle" d="M61 76 Q70 84 79 76" stroke="#be123c" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse class="v45-mouth-talk" cx="70" cy="78" rx="6.5" ry="5" fill="#e11d48"/>
+        </g>
+      </svg>`
     },
     {
-      id: 'boy', label: 'Bé Trai', defaultName: 'Minh', defaultVoice: 'male',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#dbeafe"/><circle cx="50" cy="55" r="28" fill="#fed7aa"/><path d="M21 48 Q26 20 52 22 Q78 22 79 48 Q66 36 50 38 Q34 36 21 48Z" fill="#1e293b"/><circle cx="39" cy="54" r="4" fill="#0f172a"/><circle cx="61" cy="54" r="4" fill="#0f172a"/><circle cx="40.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="62.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="32" cy="61" r="4" fill="#fca5a5" opacity=".6"/><circle cx="68" cy="61" r="4" fill="#fca5a5" opacity=".6"/><path d="M41 65 Q50 73 59 65" stroke="#0369a1" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+      id: 'boy', label: 'Bé Trai', defaultName: 'Minh', defaultVoice: 'energetic',
+      svg: `<svg viewBox="0 0 140 190" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="70" cy="181" rx="34" ry="7" fill="rgba(15,23,42,0.14)"/>
+        <g class="v45-body-anim">
+          <!-- Chân & giày thể thao -->
+          <rect x="53" y="140" width="12" height="27" rx="6" fill="#fed7aa"/>
+          <rect x="75" y="140" width="12" height="27" rx="6" fill="#fed7aa"/>
+          <path d="M47 167 Q59 161 67 169 L67 175 L47 175 Z" fill="#2563eb"/>
+          <path d="M73 169 Q81 161 93 167 L93 175 L73 175 Z" fill="#2563eb"/>
+          <rect x="46" y="172" width="22" height="4" rx="2" fill="#ffffff"/>
+          <rect x="72" y="172" width="22" height="4" rx="2" fill="#ffffff"/>
+          <!-- Quần soóc đồng phục xanh đậm -->
+          <path d="M47 128 L93 128 L96 150 L74 150 L70 140 L66 150 L44 150 Z" fill="#1e3a8a"/>
+          <!-- Tay trái -->
+          <path d="M46 105 Q30 118 35 135" stroke="#fed7aa" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <!-- Tay phải vẫy chào năng động -->
+          <g class="v45-arm-wave">
+            <path d="M94 104 Q115 92 119 73" stroke="#fed7aa" stroke-width="11" stroke-linecap="round" fill="none"/>
+            <circle cx="119" cy="71" r="6.5" fill="#fed7aa"/>
+          </g>
+          <!-- Áo sơ mi trắng & Khăn quàng đỏ -->
+          <rect x="46" y="96" width="48" height="36" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <path d="M50 97 L70 116 L90 97 L70 103 Z" fill="#ef4444"/>
+          <path d="M67 112 L62 127 L70 122 L78 127 L73 112 Z" fill="#dc2626"/>
+          <!-- Cổ & đầu -->
+          <rect x="63" y="88" width="14" height="12" rx="6" fill="#fed7aa"/>
+          <circle cx="70" cy="62" r="33" fill="#fed7aa"/>
+          <!-- Tóc năng động -->
+          <path d="M35 58 Q36 22 72 22 Q105 22 105 58 Q96 42 84 44 Q76 34 62 43 Q47 38 35 58Z" fill="#1e293b"/>
+          <path d="M64 23 L72 13 L77 24 Z" fill="#1e293b"/>
+          <!-- Đôi mắt sáng -->
+          <g class="v45-eyes">
+            <ellipse cx="56" cy="64" rx="5" ry="5.8" fill="#0f172a"/>
+            <ellipse cx="84" cy="64" rx="5" ry="5.8" fill="#0f172a"/>
+            <circle cx="58" cy="61.5" r="2" fill="#ffffff"/>
+            <circle cx="86" cy="61.5" r="2" fill="#ffffff"/>
+          </g>
+          <ellipse cx="46" cy="72" rx="5.5" ry="3.2" fill="#fca5a5" opacity="0.65"/>
+          <ellipse cx="94" cy="72" rx="5.5" ry="3.2" fill="#fca5a5" opacity="0.65"/>
+          <path class="v45-mouth-idle" d="M60 76 Q70 85 80 76" stroke="#0369a1" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <ellipse class="v45-mouth-talk" cx="70" cy="78" rx="7" ry="5.2" fill="#e11d48"/>
+        </g>
+      </svg>`
     },
     {
-      id: 'fox', label: 'Cáo Con', defaultName: 'Milo', defaultVoice: 'child',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#ffedd5"/><polygon points="22,44 26,14 46,32" fill="#ea580c"/><polygon points="78,44 74,14 54,32" fill="#ea580c"/><polygon points="26,40 29,22 41,33" fill="#fed7aa"/><polygon points="74,40 71,22 59,33" fill="#fed7aa"/><ellipse cx="50" cy="58" rx="30" ry="25" fill="#f97316"/><path d="M22 60 Q50 52 78 60 Q72 82 50 84 Q28 82 22 60Z" fill="#fff7ed"/><circle cx="38" cy="54" r="4" fill="#1e293b"/><circle cx="62" cy="54" r="4" fill="#1e293b"/><circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/><ellipse cx="50" cy="63" rx="4.5" ry="3" fill="#1e293b"/><path d="M43 70 Q50 75 57 70" stroke="#9a3412" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`
+      id: 'fox', label: 'Cáo Con', defaultName: 'Milo', defaultVoice: 'cheerful',
+      svg: `<svg viewBox="0 0 140 190" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="70" cy="181" rx="36" ry="7" fill="rgba(15,23,42,0.14)"/>
+        <g class="v45-body-anim">
+          <!-- Đuôi cáo bông xù vẫy vui vẻ -->
+          <g class="v45-tail">
+            <path d="M90 142 Q132 136 128 104 Q112 106 102 124 Q94 128 88 134 Z" fill="#f97316"/>
+            <path d="M128 104 Q119 105 113 113 Q121 116 127 115 Z" fill="#fff7ed"/>
+          </g>
+          <!-- Chân đứng -->
+          <rect x="52" y="148" width="13" height="24" rx="6.5" fill="#ea580c"/>
+          <rect x="75" y="148" width="13" height="24" rx="6.5" fill="#ea580c"/>
+          <ellipse cx="58.5" cy="171" rx="8" ry="5" fill="#431407"/>
+          <ellipse cx="81.5" cy="171" rx="8" ry="5" fill="#431407"/>
+          <!-- Thân cáo tròn trĩnh -->
+          <ellipse cx="70" cy="126" rx="28" ry="30" fill="#f97316"/>
+          <ellipse cx="70" cy="130" rx="17" ry="22" fill="#fff7ed"/>
+          <!-- Tay trái -->
+          <path d="M46 112 Q32 124 38 138" stroke="#ea580c" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <!-- Tay phải vẫy chào -->
+          <g class="v45-arm-wave">
+            <path d="M92 110 Q114 98 117 80" stroke="#ea580c" stroke-width="11" stroke-linecap="round" fill="none"/>
+            <circle cx="117" cy="79" r="6" fill="#431407"/>
+          </g>
+          <!-- Khăn choàng cổ xanh ngọc -->
+          <path d="M48 99 Q70 112 92 99 Q88 112 70 114 Q52 112 48 99Z" fill="#0ea5e9"/>
+          <path d="M76 108 L86 126 L75 123 Z" fill="#0284c7"/>
+          <!-- Tai cáo -->
+          <polygon points="39,55 42,16 66,38" fill="#ea580c"/>
+          <polygon points="101,55 98,16 74,38" fill="#ea580c"/>
+          <polygon points="44,50 46,26 60,40" fill="#fed7aa"/>
+          <polygon points="96,50 94,26 80,40" fill="#fed7aa"/>
+          <!-- Đầu cáo -->
+          <ellipse cx="70" cy="66" rx="35" ry="29" fill="#f97316"/>
+          <path d="M36 70 Q70 60 104 70 Q98 96 70 97 Q42 96 36 70Z" fill="#fff7ed"/>
+          <!-- Mắt chớp -->
+          <g class="v45-eyes">
+            <ellipse cx="55" cy="64" rx="5" ry="5.8" fill="#1e293b"/>
+            <ellipse cx="85" cy="64" rx="5" ry="5.8" fill="#1e293b"/>
+            <circle cx="57" cy="61.8" r="2" fill="#ffffff"/>
+            <circle cx="87" cy="61.8" r="2" fill="#ffffff"/>
+          </g>
+          <!-- Mũi & miệng -->
+          <ellipse cx="70" cy="73" rx="5" ry="3.5" fill="#1e293b"/>
+          <ellipse cx="47" cy="74" rx="5.5" ry="3.2" fill="#fda4af" opacity="0.65"/>
+          <ellipse cx="93" cy="74" rx="5.5" ry="3.2" fill="#fda4af" opacity="0.65"/>
+          <path class="v45-mouth-idle" d="M62 82 Q70 89 78 82" stroke="#9a3412" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <ellipse class="v45-mouth-talk" cx="70" cy="84" rx="6" ry="4.8" fill="#e11d48"/>
+        </g>
+      </svg>`
     },
     {
-      id: 'cat', label: 'Mèo Sao', defaultName: 'Bông', defaultVoice: 'female',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#e0f2fe"/><polygon points="24,44 28,18 46,34" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><polygon points="76,44 72,18 54,34" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><ellipse cx="50" cy="57" rx="29" ry="25" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><circle cx="38" cy="54" r="4" fill="#0f172a"/><circle cx="62" cy="54" r="4" fill="#0f172a"/><circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/><polygon points="46,61 54,61 50,65" fill="#f472b6"/><path d="M42 69 Q50 74 58 69" stroke="#ec4899" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="31" cy="60" r="4" fill="#fbcfe8"/><circle cx="69" cy="60" r="4" fill="#fbcfe8"/></svg>`
+      id: 'cat', label: 'Mèo Sao', defaultName: 'Bông', defaultVoice: 'warm',
+      svg: `<svg viewBox="0 0 140 190" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="70" cy="181" rx="35" ry="7" fill="rgba(15,23,42,0.14)"/>
+        <g class="v45-body-anim">
+          <!-- Đuôi mèo cong dễ thương -->
+          <g class="v45-tail">
+            <path d="M94 146 Q126 144 124 114 Q122 104 114 106" stroke="#f8fafc" stroke-width="11" stroke-linecap="round" fill="none"/>
+            <path d="M94 146 Q126 144 124 114 Q122 104 114 106" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.5"/>
+          </g>
+          <!-- Chân mèo -->
+          <rect x="52" y="148" width="13" height="24" rx="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+          <rect x="75" y="148" width="13" height="24" rx="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+          <!-- Thân mèo tròn đáng yêu -->
+          <ellipse cx="70" cy="128" rx="28" ry="29" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <!-- Ngôi sao vàng trên bụng -->
+          <polygon points="70,118 73,125 80,126 75,131 76,138 70,134 64,138 65,131 60,126 67,125" fill="#fde047"/>
+          <!-- Tay trái -->
+          <path d="M45 114 Q32 126 39 138" stroke="#ffffff" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <path d="M45 114 Q32 126 39 138" stroke="#cbd5e1" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <!-- Tay phải vẫy -->
+          <g class="v45-arm-wave">
+            <path d="M94 112 Q114 98 117 82" stroke="#ffffff" stroke-width="11" stroke-linecap="round" fill="none"/>
+            <circle cx="117" cy="80" r="6" fill="#fbcfe8"/>
+          </g>
+          <!-- Vòng cổ hồng & chuông vàng -->
+          <path d="M48 99 Q70 110 92 99" stroke="#f472b6" stroke-width="6.5" stroke-linecap="round" fill="none"/>
+          <circle cx="70" cy="109" r="6" fill="#fbbf24" stroke="#d97706" stroke-width="1.5"/>
+          <!-- Tai mèo -->
+          <polygon points="39,55 43,20 65,39" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <polygon points="101,55 97,20 75,39" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <polygon points="45,49 47,29 59,41" fill="#fbcfe8"/>
+          <polygon points="95,49 93,29 81,41" fill="#fbcfe8"/>
+          <!-- Đầu mèo -->
+          <ellipse cx="70" cy="66" rx="34" ry="29" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <path d="M62 39 L65 48 M70 37 L70 48 M78 39 L75 48" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Mắt chớp -->
+          <g class="v45-eyes">
+            <ellipse cx="55" cy="64" rx="5" ry="5.8" fill="#0f172a"/>
+            <ellipse cx="85" cy="64" rx="5" ry="5.8" fill="#0f172a"/>
+            <circle cx="57" cy="61.5" r="2" fill="#ffffff"/>
+            <circle cx="87" cy="61.5" r="2" fill="#ffffff"/>
+          </g>
+          <polygon points="66,71 74,71 70,76" fill="#f472b6"/>
+          <ellipse cx="46" cy="73" rx="5.5" ry="3.2" fill="#fbcfe8"/>
+          <ellipse cx="94" cy="73" rx="5.5" ry="3.2" fill="#fbcfe8"/>
+          <path class="v45-mouth-idle" d="M62 81 Q66 86 70 81 Q74 86 78 81" stroke="#ec4899" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <ellipse class="v45-mouth-talk" cx="70" cy="83" rx="5.5" ry="4.5" fill="#f43f5e"/>
+        </g>
+      </svg>`
     },
     {
-      id: 'robot', label: 'Robot Bi', defaultName: 'Bi', defaultVoice: 'male',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#e0e7ff"/><line x1="50" y1="16" x2="50" y2="28" stroke="#4f46e5" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="14" r="5" fill="#f59e0b"/><rect x="22" y="28" width="56" height="48" rx="16" fill="#6366f1"/><rect x="30" y="38" width="40" height="22" rx="9" fill="#0f172a"/><circle cx="41" cy="49" r="5" fill="#38bdf8"/><circle cx="59" cy="49" r="5" fill="#38bdf8"/><path d="M40 67 Q50 73 60 67" stroke="#fde047" stroke-width="3.2" fill="none" stroke-linecap="round"/></svg>`
+      id: 'robot', label: 'Robot Bi', defaultName: 'Bi', defaultVoice: 'energetic',
+      svg: `<svg viewBox="0 0 140 190" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="70" cy="181" rx="34" ry="6.5" fill="rgba(56,189,248,0.28)"/>
+        <g class="v45-body-anim">
+          <!-- Chân robot & tia đẩy ánh sáng -->
+          <rect x="52" y="144" width="13" height="22" rx="6" fill="#4f46e5"/>
+          <rect x="75" y="144" width="13" height="22" rx="6" fill="#4f46e5"/>
+          <ellipse cx="58.5" cy="168" rx="8.5" ry="5" fill="#312e81"/>
+          <ellipse cx="81.5" cy="168" rx="8.5" ry="5" fill="#312e81"/>
+          <!-- Tay trái -->
+          <path d="M43 110 Q28 122 34 137" stroke="#6366f1" stroke-width="10" stroke-linecap="round" fill="none"/>
+          <circle cx="34" cy="138" r="6" fill="#38bdf8"/>
+          <!-- Tay phải vẫy -->
+          <g class="v45-arm-wave">
+            <path d="M97 108 Q116 96 120 77" stroke="#6366f1" stroke-width="10" stroke-linecap="round" fill="none"/>
+            <circle cx="120" cy="75" r="6.5" fill="#38bdf8"/>
+          </g>
+          <!-- Thân robot bo tròn -->
+          <rect x="42" y="98" width="56" height="50" rx="20" fill="#6366f1"/>
+          <rect x="50" y="106" width="40" height="32" rx="13" fill="#e0e7ff"/>
+          <!-- Lõi năng lượng ngôi sao -->
+          <circle cx="70" cy="122" r="10" fill="#38bdf8" opacity="0.28"/>
+          <polygon points="70,113 72.5,119.5 79,120 74,124.5 75.5,131 70,127.5 64.5,131 66,124.5 61,120 67.5,119.5" fill="#f59e0b"/>
+          <!-- Ăng-ten phát sáng -->
+          <line x1="70" y1="22" x2="70" y2="38" stroke="#4f46e5" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="70" cy="18" r="7.5" fill="#fbbf24"/>
+          <circle cx="70" cy="18" r="11" fill="#fde047" opacity="0.35"/>
+          <!-- Đầu robot -->
+          <rect x="33" y="36" width="74" height="58" rx="22" fill="#6366f1"/>
+          <circle cx="31" cy="65" r="6" fill="#38bdf8"/>
+          <circle cx="109" cy="65" r="6" fill="#38bdf8"/>
+          <!-- Màn hình mặt -->
+          <rect x="42" y="46" width="56" height="38" rx="14" fill="#0f172a"/>
+          <g class="v45-eyes">
+            <circle cx="57" cy="61" r="6" fill="#38bdf8"/>
+            <circle cx="83" cy="61" r="6" fill="#38bdf8"/>
+            <circle cx="59" cy="59" r="2.2" fill="#ffffff"/>
+            <circle cx="85" cy="59" r="2.2" fill="#ffffff"/>
+          </g>
+          <path class="v45-mouth-idle" d="M60 74 Q70 81 80 74" stroke="#fde047" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <rect class="v45-mouth-talk" x="62" y="72" width="16" height="7" rx="3.5" fill="#fde047"/>
+        </g>
+      </svg>`
     },
     {
-      id: 'owl', label: 'Cú Học Giả', defaultName: 'Bác Cú', defaultVoice: 'male',
-      svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="52" r="42" fill="#fef3c7"/><ellipse cx="50" cy="56" rx="28" ry="27" fill="#92400e"/><circle cx="39" cy="50" r="11" fill="#fef3c7"/><circle cx="61" cy="50" r="11" fill="#fef3c7"/><circle cx="39" cy="50" r="5" fill="#1e293b"/><circle cx="61" cy="50" r="5" fill="#1e293b"/><circle cx="41" cy="48" r="1.8" fill="#fff"/><circle cx="63" cy="48" r="1.8" fill="#fff"/><polygon points="45,58 55,58 50,67" fill="#f59e0b"/><polygon points="24,28 50,18 76,28 50,36" fill="#1e3a8a"/></svg>`
+      id: 'owl', label: 'Cú Học Giả', defaultName: 'Bác Cú', defaultVoice: 'warm',
+      svg: `<svg viewBox="0 0 140 190" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="70" cy="181" rx="36" ry="7" fill="rgba(15,23,42,0.14)"/>
+        <g class="v45-body-anim">
+          <!-- Chân cú màu cam -->
+          <path d="M55 158 L51 172 M58 158 L58 173 M61 158 L65 172" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M79 158 L75 172 M82 158 L82 173 M85 158 L89 172" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+          <!-- Cánh trái -->
+          <path d="M40 104 Q22 126 37 148 Q48 136 48 112 Z" fill="#78350f"/>
+          <!-- Cánh phải vẫy chào -->
+          <g class="v45-arm-wave">
+            <path d="M98 104 Q122 92 120 74 Q104 82 96 98 Z" fill="#78350f"/>
+          </g>
+          <!-- Thân cú tròn trịa -->
+          <ellipse cx="70" cy="116" rx="36" ry="46" fill="#92400e"/>
+          <ellipse cx="70" cy="126" rx="25" ry="30" fill="#fef3c7"/>
+          <path d="M56 118 Q60 123 64 118 M76 118 Q80 123 84 118 M66 130 Q70 135 74 130" stroke="#b45309" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <!-- Mũ tốt nghiệp bác học -->
+          <polygon points="34,42 70,26 106,42 70,56" fill="#1e3a8a"/>
+          <rect x="52" y="47" width="36" height="10" rx="3" fill="#1e40af"/>
+          <line x1="101" y1="44" x2="106" y2="64" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="106" cy="66" r="4" fill="#fbbf24"/>
+          <!-- Mắt cú & kính tròn tri thức -->
+          <circle cx="56" cy="76" r="14" fill="#fef3c7" stroke="#d97706" stroke-width="2.2"/>
+          <circle cx="84" cy="76" r="14" fill="#fef3c7" stroke="#d97706" stroke-width="2.2"/>
+          <line x1="69" y1="76" x2="71" y2="76" stroke="#d97706" stroke-width="2.5"/>
+          <g class="v45-eyes">
+            <circle cx="56" cy="76" r="6" fill="#1e293b"/>
+            <circle cx="84" cy="76" r="6" fill="#1e293b"/>
+            <circle cx="58" cy="74" r="2.2" fill="#ffffff"/>
+            <circle cx="86" cy="74" r="2.2" fill="#ffffff"/>
+          </g>
+          <!-- Mỏ cú & miệng nói -->
+          <polygon class="v45-mouth-idle" points="64,86 76,86 70,96" fill="#f59e0b"/>
+          <ellipse class="v45-mouth-talk" cx="70" cy="91" rx="6" ry="6.5" fill="#f59e0b"/>
+        </g>
+      </svg>`
     }
   ];
 
   function getCompConfig() {
     const saved = readJSON(COMP_KEY, null);
-    if (saved && CHARACTERS.some(c => c.id === saved.charId)) return saved;
-    return { charId: 'fox', name: 'Milo', voice: 'child' };
+    if (saved) {
+      if (saved.charId === 'custom' && saved.customImage) return saved;
+      if (CHARACTERS.some(c => c.id === saved.charId)) return saved;
+    }
+    return { charId: 'fox', name: 'Milo', voice: 'warm', engine: 'ai', rate: 1.02 };
   }
   function saveCompConfig(cfg) { writeJSON(COMP_KEY, cfg); }
   function isVoiceOn() { return localStorage.getItem(VOICE_ON_KEY) !== '0'; }
   function setVoiceOn(v) { try { localStorage.setItem(VOICE_ON_KEY, v ? '1' : '0'); } catch (_) {} }
 
-  /* ==================== 2. GIỌNG NÓI CỔ VŨ (WEB SPEECH API) & NHẠC CHÚC MỪNG ==================== */
+  /* ==================== 2. GIỌNG ĐỌC AI TRUYỀN CẢM, TỰ NHIÊN & NHẠC CHÚC MỪNG ==================== */
   let audioCtx = null;
   function unlockAudio() {
     try {
@@ -7366,42 +7850,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   function playVictoryMusic() {
-    // Fanfare vui tươi khi đạt điểm cao
     const notes = [
-      [523.25, 0.13, 0.00],
-      [659.25, 0.13, 0.11],
-      [783.99, 0.14, 0.22],
-      [1046.5, 0.22, 0.34],
-      [783.99, 0.12, 0.54],
-      [1046.5, 0.42, 0.65]
+      [523.25, 0.13, 0.00], [659.25, 0.13, 0.11], [783.99, 0.14, 0.22],
+      [1046.5, 0.22, 0.34], [783.99, 0.12, 0.54], [1046.5, 0.42, 0.65]
     ];
     notes.forEach(([f, d, dl]) => playNote(f, d, dl, 0.11, 'triangle'));
   }
 
   function playLevelUpMusic() {
-    // Nhạc thăng hạng sao rộn ràng
     const notes = [
-      [587.33, 0.11, 0.00],
-      [739.99, 0.11, 0.09],
-      [880.00, 0.11, 0.18],
-      [1174.66, 0.16, 0.27],
-      [1479.98, 0.45, 0.40]
+      [587.33, 0.11, 0.00], [739.99, 0.11, 0.09], [880.00, 0.11, 0.18],
+      [1174.66, 0.16, 0.27], [1479.98, 0.45, 0.40]
     ];
     notes.forEach(([f, d, dl]) => playNote(f, d, dl, 0.12, 'sine'));
   }
 
   function normalizeVietnameseSpeech(text) {
     let s = String(text || '');
-    // Loại bỏ emoji và ký tự trang trí
     s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}·•|]/gu, ' ');
-    // Chuẩn hóa số thập phân kiểu điểm số: 8.0 -> 8, 8.5 -> 8 phẩy 5
     s = s.replace(/\b(\d+)\.0\b/g, '$1');
     s = s.replace(/\b(\d+)\.(\d+)\b/g, '$1 phẩy $2');
-    // Chuẩn hóa tỷ số và thứ hạng
     s = s.replace(/#(\d+)/g, 'hạng $1');
     s = s.replace(/(\d+)\s*\/\s*(\d+)/g, '$1 trên $2');
     s = s.replace(/(\d+)\s*đ\b/gi, '$1 điểm');
-    // Chuẩn hóa từ viết tắt môn học / trường học để đọc chính xác
     const abbr = [
       [/\bKHTN\b/gi, 'Khoa học tự nhiên'],
       [/\bKHXH\b/gi, 'Khoa học xã hội'],
@@ -7416,92 +7887,267 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return s.replace(/\s+/g, ' ').trim();
   }
 
-  function pickBestVietnameseVoice(pref) {
+  function getVietnameseSystemVoices() {
     const voices = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : [];
-    const vi = voices.filter(v => /^vi\b|vi[-_]VN/i.test(v.lang || '') || /vietnam/i.test(v.name || ''));
-    if (!vi.length) return null;
+    return voices.filter(v => /^vi\b|vi[-_]VN/i.test(v.lang || '') || /vietnam/i.test(v.name || ''));
+  }
 
-    // Chấm điểm độ tự nhiên: ưu tiên giọng Neural / Online (Edge HoaiMy/NamMinh) & Google Tiếng Việt
+  function findNeuralSystemVoice(style) {
+    const vi = getVietnameseSystemVoices();
+    const neurals = vi.filter(v => /natural|online/i.test(v.name || ''));
+    if (!neurals.length) return null;
+    if (style === 'energetic' || style === 'male') {
+      const m = neurals.find(v => /namminh|male/i.test(v.name || ''));
+      if (m) return m;
+    }
+    return neurals.find(v => /hoaimy|female/i.test(v.name || '')) || neurals[0];
+  }
+
+  function pickBestWebSpeechVoice(cfg) {
+    const vi = getVietnameseSystemVoices();
+    if (!vi.length) return null;
+    if (cfg.engine === 'device' && cfg.deviceVoiceName) {
+      const exact = vi.find(v => v.name === cfg.deviceVoiceName);
+      if (exact) return exact;
+    }
+    const wantMale = cfg.voice === 'energetic' || cfg.voice === 'male';
     const scoreVoice = (v) => {
       const name = String(v.name || '');
       let sc = 0;
-      if (/natural/i.test(name)) sc += 100;
-      if (/online/i.test(name)) sc += 60;
-      if (/google/i.test(name)) sc += 55;
-      if (/hoaimy|namminh/i.test(name)) sc += 40;
-      if (/linh/i.test(name)) sc += 25; // Apple macOS/iOS Linh
-      const isMale = /namminh|nam\b|male|\ban\b/i.test(name) && !/hoaimy|linh|mai|nu/i.test(name);
-      const isFemale = /hoaimy|linh|mai|nu|female/i.test(name);
-      if (pref === 'male' && isMale) sc += 35;
-      if (pref !== 'male' && isFemale) sc += 35;
+      if (/natural/i.test(name)) sc += 120;
+      if (/online/i.test(name)) sc += 80;
+      if (/google/i.test(name)) sc += 70;
+      if (/hoaimy|namminh/i.test(name)) sc += 50;
+      if (/linh/i.test(name)) sc += 40;
+      const isMale = /namminh|\bnam\b|male/i.test(name) && !/hoaimy|linh|mai|nu/i.test(name);
+      const isFemale = /hoaimy|linh|mai|nu|female|google/i.test(name);
+      if (wantMale && isMale) sc += 30;
+      if (!wantMale && isFemale) sc += 30;
       return sc;
     };
-
     return vi.slice().sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
   }
 
+  // Tách văn bản thành từng cụm câu tự nhiên (<155 ký tự) để ngắt nghỉ có cảm xúc
+  function splitExpressiveChunks(text) {
+    const sentences = (text.match(/[^.!?]+[.!?]*/g) || [text]).map(x => x.trim()).filter(Boolean);
+    const chunks = [];
+    sentences.forEach(sent => {
+      if (sent.length <= 150) {
+        chunks.push({ text: sent, pause: /[.!?]$/.test(sent) ? 210 : 120 });
+      } else {
+        const sub = sent.split(/(?<=[,;:])\s+/);
+        let buf = '';
+        sub.forEach(part => {
+          if ((buf + ' ' + part).trim().length <= 150) {
+            buf = (buf ? buf + ' ' : '') + part;
+          } else {
+            if (buf) chunks.push({ text: buf, pause: 110 });
+            if (part.length <= 150) buf = part;
+            else {
+              const words = part.split(/\s+/);
+              let wBuf = '';
+              words.forEach(w => {
+                if ((wBuf + ' ' + w).trim().length <= 145) wBuf = (wBuf ? wBuf + ' ' : '') + w;
+                else { if (wBuf) chunks.push({ text: wBuf, pause: 80 }); wBuf = w; }
+              });
+              buf = wBuf;
+            }
+          }
+        });
+        if (buf) chunks.push({ text: buf, pause: 210 });
+      }
+    });
+    return chunks.filter(c => c.text.trim());
+  }
+
   let speakQueueId = 0;
-  function speakVietnamese(text) {
-    if (!isVoiceOn() || !('speechSynthesis' in window)) return;
+  let activeAudioEl = null;
+
+  function setCompanionSpeaking(isSpeaking) {
+    const comp = $('v45Companion');
+    if (comp) comp.classList.toggle('v45-speaking', !!isSpeaking);
+  }
+
+  function stopAllSpeech() {
+    speakQueueId++;
+    if (activeAudioEl) {
+      try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_) {}
+      activeAudioEl = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    setCompanionSpeaking(false);
+  }
+
+  function computeEffectiveRate(cfg) {
+    let base = Number(cfg.rate) || 1.02;
+    // Tương thích các phiên bản cũ từng lưu 1.15/1.26
+    if (base > 1.18) base = 1.10;
+    if (cfg.voice === 'warm') return Math.max(0.90, base - 0.03);
+    if (cfg.voice === 'cheerful' || cfg.voice === 'child') return Math.min(1.14, base + 0.04);
+    if (cfg.voice === 'energetic' || cfg.voice === 'male') return Math.min(1.15, base + 0.05);
+    return base;
+  }
+
+  function speakWithWebSpeech(normalized, cfg, myId) {
+    if (!('speechSynthesis' in window)) { setCompanionSpeaking(false); return; }
     try {
-      const myId = ++speakQueueId;
       window.speechSynthesis.cancel();
-      const normalized = normalizeVietnameseSpeech(text);
-      if (!normalized) return;
-
-      const cfg = getCompConfig();
-      const baseRate = Number(cfg.rate) || 1.15;
-      const chosenVoice = pickBestVietnameseVoice(cfg.voice);
+      const chosenVoice = pickBestWebSpeechVoice(cfg);
       const isNeural = chosenVoice && /natural|online|google/i.test(chosenVoice.name || '');
-
-      // Tách từng câu ngắn để tạo ngữ điệu lên xuống và ngắt nghỉ tự nhiên
-      const parts = normalized.match(/[^.!?]+[.!?]*/g) || [normalized];
-      const sentences = parts.map(p => p.trim()).filter(Boolean);
-
+      const chunks = splitExpressiveChunks(normalized);
+      const baseRate = computeEffectiveRate(cfg);
       let idx = 0;
-      const speakNext = () => {
-        if (myId !== speakQueueId || idx >= sentences.length) return;
-        const sent = sentences[idx++];
-        const utt = new SpeechSynthesisUtterance(sent);
+
+      const next = () => {
+        if (myId !== speakQueueId || idx >= chunks.length) {
+          if (myId === speakQueueId) setCompanionSpeaking(false);
+          return;
+        }
+        const item = chunks[idx++];
+        const utt = new SpeechSynthesisUtterance(item.text);
         utt.lang = 'vi-VN';
         if (chosenVoice) utt.voice = chosenVoice;
 
-        // Tinh chỉnh cao độ tự nhiên (tránh bóp méo giọng Neural)
+        // Giữ cao độ tự nhiên, không bóp méo giọng đọc
         let pitch = 1.0;
-        let rate = baseRate;
-        if (cfg.voice === 'child') {
-          pitch = isNeural ? 1.12 : 1.2;
-          rate = baseRate + 0.04;
-        } else if (cfg.voice === 'female') {
-          pitch = isNeural ? 1.05 : 1.1;
+        if (!isNeural) {
+          if (cfg.voice === 'cheerful' || cfg.voice === 'child') pitch = 1.08;
+          else if (cfg.voice === 'energetic' || cfg.voice === 'male') pitch = 0.96;
+          else pitch = 1.02;
         } else {
-          pitch = isNeural ? 0.98 : 0.94;
+          if (cfg.voice === 'cheerful' || cfg.voice === 'child') pitch = 1.04;
         }
-
-        // Biểu cảm theo dấu câu
-        if (sent.endsWith('!')) {
-          pitch = Math.min(1.28, pitch + 0.06);
-          rate = Math.min(1.4, rate + 0.04);
-        } else if (sent.endsWith('?')) {
-          pitch = Math.min(1.25, pitch + 0.04);
-        }
+        if (item.text.endsWith('!')) pitch = Math.min(1.12, pitch + 0.03);
 
         utt.pitch = pitch;
-        utt.rate = rate;
+        utt.rate = baseRate;
+        utt.onstart = () => { if (myId === speakQueueId) setCompanionSpeaking(true); };
         utt.onend = () => {
-          if (myId === speakQueueId && idx < sentences.length) {
-            setTimeout(speakNext, 90);
-          }
+          if (myId !== speakQueueId) return;
+          if (idx < chunks.length) setTimeout(next, item.pause);
+          else setCompanionSpeaking(false);
         };
+        utt.onerror = () => { if (myId === speakQueueId) setCompanionSpeaking(false); };
         window.speechSynthesis.speak(utt);
       };
+      next();
+    } catch (_) {
+      setCompanionSpeaking(false);
+    }
+  }
 
-      speakNext();
-    } catch (_) {}
+  function playGoogleNeuralChunk(text, rate, onDone, onFail) {
+    const urls = [
+      `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encodeURIComponent(text)}`,
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(text)}`
+    ];
+    let tryIdx = 0;
+
+    const attempt = () => {
+      if (tryIdx >= urls.length) { onFail(); return; }
+      const audio = new Audio();
+      audio.preload = 'auto';
+      try { audio.referrerPolicy = 'no-referrer'; } catch (_) {}
+      audio.src = urls[tryIdx++];
+      audio.playbackRate = Math.max(0.88, Math.min(1.18, rate));
+      try {
+        audio.preservesPitch = true;
+        audio.mozPreservesPitch = true;
+        audio.webkitPreservesPitch = true;
+      } catch (_) {}
+
+      let settled = false;
+      const failTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          try { audio.pause(); audio.src = ''; } catch (_) {}
+          attempt();
+        }
+      }, 2600);
+
+      audio.onplaying = () => { clearTimeout(failTimer); setCompanionSpeaking(true); };
+      audio.onended = () => {
+        clearTimeout(failTimer);
+        if (!settled) { settled = true; onDone(); }
+      };
+      audio.onerror = () => {
+        clearTimeout(failTimer);
+        if (!settled) { settled = true; attempt(); }
+      };
+
+      activeAudioEl = audio;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          clearTimeout(failTimer);
+          if (!settled) { settled = true; attempt(); }
+        });
+      }
+    };
+    attempt();
+  }
+
+  function speakVietnamese(text, overrideCfg) {
+    if (!isVoiceOn()) return;
+    stopAllSpeech();
+    const myId = speakQueueId;
+    const normalized = normalizeVietnameseSpeech(text);
+    if (!normalized) return;
+
+    const cfg = overrideCfg || getCompConfig();
+    const engine = cfg.engine || 'ai';
+
+    // Nếu học sinh chọn giọng có sẵn trên thiết bị -> dùng Web Speech trực tiếp
+    if (engine === 'device') {
+      speakWithWebSpeech(normalized, cfg, myId);
+      return;
+    }
+
+    // Chế độ Giọng AI truyền cảm:
+    // 1. Ưu tiên giọng Azure Neural Online tích hợp sẵn trên Microsoft Edge (Hoài My / Nam Minh)
+    const neuralSys = findNeuralSystemVoice(cfg.voice);
+    if (neuralSys) {
+      speakWithWebSpeech(normalized, { ...cfg, engine: 'device', deviceVoiceName: neuralSys.name }, myId);
+      return;
+    }
+
+    // 2. Trên Chrome / Safari / Điện thoại -> phát giọng AI Neural Google qua <audio> (mượt & truyền cảm)
+    // Nếu offline hoặc mạng chặn -> tự động chuyển sang giọng trên thiết bị không bị im lặng
+    const chunks = splitExpressiveChunks(normalized);
+    const rate = computeEffectiveRate(cfg);
+    let idx = 0;
+
+    const playNext = () => {
+      if (myId !== speakQueueId) return;
+      if (idx >= chunks.length) {
+        setCompanionSpeaking(false);
+        return;
+      }
+      const item = chunks[idx++];
+      playGoogleNeuralChunk(
+        item.text,
+        rate,
+        () => {
+          if (myId !== speakQueueId) return;
+          if (idx < chunks.length) setTimeout(playNext, item.pause);
+          else setCompanionSpeaking(false);
+        },
+        () => {
+          if (myId !== speakQueueId) return;
+          // Fallback mượt mà cho phần còn lại
+          const rest = [item.text, ...chunks.slice(idx).map(c => c.text)].join(' ');
+          speakWithWebSpeech(rest, cfg, myId);
+        }
+      );
+    };
+    playNext();
   }
 
   let bubbleHideTimer = null;
-  function companionSay(message, shouldSpeak = true, durationMs = 7500) {
+  function companionSay(message, shouldSpeak = true, durationMs = 8000) {
     const bubble = $('v45CompanionBubble');
     const nameEl = $('v45BubbleName');
     const msgEl = $('v45BubbleMsg');
@@ -7885,69 +8531,248 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   window.v45RenderStudentDashboard = renderStudentDashboard;
 
-  /* ==================== 5. THIẾT LẬP NHÂN VẬT ĐỒNG HÀNH SVG ==================== */
+  /* ==================== 5. THIẾT LẬP NHÂN VẬT ĐỒNG HÀNH TOÀN THÂN & ẢNH YÊU THÍCH ==================== */
   function renderCompanionAvatar() {
     const cfg = getCompConfig();
-    const char = CHARACTERS.find(c => c.id === cfg.charId) || CHARACTERS[2];
     const btn = $('v45AvatarBtn');
-    if (btn) btn.innerHTML = char.svg;
+    if (btn) {
+      if (cfg.charId === 'custom' && cfg.customImage) {
+        const frameCls = cfg.customFrame === 'framed' ? 'v45-custom-img v45-framed' : 'v45-custom-img';
+        btn.innerHTML = `<img src="${cfg.customImage}" alt="${esc(cfg.name || 'Bạn đồng hành')}" class="${frameCls}">`;
+      } else {
+        const char = CHARACTERS.find(c => c.id === cfg.charId) || CHARACTERS[2];
+        btn.innerHTML = char.svg;
+      }
+    }
     const vBtn = $('v45VoiceToggleBtn');
     if (vBtn) vBtn.textContent = isVoiceOn() ? '🔊 Tiếng: Bật' : '🔇 Tiếng: Tắt';
+  }
+
+  // Nén & tối ưu ảnh yêu thích (giữ nền trong suốt PNG/WebP nếu có, dung lượng gọn < 30KB để đồng bộ đám mây)
+  function optimizeCustomImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không đọc được file ảnh.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('File ảnh không hợp lệ.'));
+        img.onload = () => {
+          const isTransparentCandidate = /png|webp|gif/i.test(file.type || file.name);
+          const tryEncode = (maxDim, quality) => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(40, Math.round(img.width * scale));
+            const h = Math.max(40, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            // Kiểm tra ảnh có thực sự có pixel trong suốt không
+            let hasAlpha = false;
+            if (isTransparentCandidate) {
+              try {
+                const pixels = ctx.getImageData(0, 0, w, h).data;
+                for (let i = 3; i < pixels.length; i += 16) {
+                  if (pixels[i] < 245) { hasAlpha = true; break; }
+                }
+              } catch (_) {}
+            }
+
+            if (hasAlpha) {
+              let out = canvas.toDataURL('image/webp', quality);
+              if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
+              return { dataUrl: out, hasAlpha: true };
+            }
+            return { dataUrl: canvas.toDataURL('image/jpeg', quality), hasAlpha: false };
+          };
+
+          // Tự động giảm kích thước/chất lượng nhẹ nếu vượt quá 30KB (an toàn cho đồng bộ Google Sheets)
+          const attempts = [[260, 0.85], [220, 0.78], [180, 0.72], [150, 0.65]];
+          let best = tryEncode(260, 0.85);
+          for (const [dim, q] of attempts) {
+            best = tryEncode(dim, q);
+            if (best.dataUrl.length <= 30000) break;
+          }
+          resolve(best);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function populateDeviceVoicesSelect(selectedName) {
+    const sel = $('v45DeviceVoiceSelect');
+    if (!sel) return;
+    const vi = getVietnameseSystemVoices();
+    if (!vi.length) {
+      sel.innerHTML = '<option value="">(Trình duyệt chưa có giọng tiếng Việt cục bộ)</option>';
+      return;
+    }
+    sel.innerHTML = vi.map(v => {
+      const tag = /natural|online/i.test(v.name) ? '✨ ' : '';
+      return `<option value="${esc(v.name)}"${v.name === selectedName ? ' selected' : ''}>${tag}${esc(v.name)}</option>`;
+    }).join('');
   }
 
   function openCompanionModal() {
     const modal = $('v45CompanionModal');
     const grid = $('v45CharGrid');
     const nameInp = $('v45CompNameInput');
+    const engineSel = $('v45CompEngineSelect');
     const voiceSel = $('v45CompVoiceSelect');
+    const rateSel = $('v45CompRateSelect');
+    const devWrap = $('v45DeviceVoiceWrap');
+    const devSel = $('v45DeviceVoiceSelect');
+    const hintEl = $('v45VoiceEngineHint');
+    const thumb = $('v45CustomPreviewThumb');
+    const clearBtn = $('v45ClearCustomImgBtn');
+    const styleRow = $('v45CustomStyleRow');
     if (!modal || !grid) return;
 
+    // Đóng thanh menu nổi trước khi mở modal
+    $('v45Companion')?.classList.remove('v45-menu-open');
+
     const cfg = getCompConfig();
-    const rateSel = $('v45CompRateSelect');
-    let tempCharId = cfg.charId;
+    let tempCharId = cfg.charId || 'fox';
+    let tempCustomImage = cfg.customImage || '';
+    let tempCustomFrame = cfg.customFrame || 'free';
+
+    // Chuẩn hóa giá trị cũ sang giá trị mới
+    const mappedVoice = cfg.voice === 'female' ? 'warm'
+      : cfg.voice === 'child' ? 'cheerful'
+      : cfg.voice === 'male' ? 'energetic'
+      : (cfg.voice || 'warm');
+
     if (nameInp) nameInp.value = cfg.name || 'Milo';
-    if (voiceSel) voiceSel.value = cfg.voice || 'child';
-    if (rateSel) rateSel.value = String(cfg.rate || '1.15');
+    if (engineSel) engineSel.value = cfg.engine || 'ai';
+    if (voiceSel) voiceSel.value = ['warm', 'cheerful', 'energetic'].includes(mappedVoice) ? mappedVoice : 'warm';
+    if (rateSel) {
+      const r = Number(cfg.rate) || 1.02;
+      rateSel.value = r <= 0.97 ? '0.94' : r >= 1.07 ? '1.10' : '1.02';
+    }
+
+    populateDeviceVoicesSelect(cfg.deviceVoiceName || '');
+
+    const syncEngineUI = () => {
+      const isDev = engineSel && engineSel.value === 'device';
+      if (devWrap) devWrap.classList.toggle('hidden', !isDev);
+      if (hintEl) {
+        const hasEdgeNeural = !!findNeuralSystemVoice(voiceSel ? voiceSel.value : 'warm');
+        hintEl.textContent = isDev
+          ? '🎙️ Đang chọn đọc bằng giọng cài sẵn trên trình duyệt / điện thoại.'
+          : (hasEdgeNeural
+            ? '✨ Phát hiện giọng Neural tự nhiên chuẩn Microsoft Online trên trình duyệt này!'
+            : '✨ Đang bật giọng AI truyền cảm trực tuyến (tự động chuyển dự phòng nếu mất mạng).');
+      }
+    };
+    syncEngineUI();
+    if (engineSel) engineSel.onchange = syncEngineUI;
+    if (voiceSel) voiceSel.onchange = syncEngineUI;
+
+    const syncCustomUI = () => {
+      if (thumb) {
+        thumb.innerHTML = tempCustomImage
+          ? `<img src="${tempCustomImage}" alt="Ảnh yêu thích" class="w-full h-full object-contain">`
+          : '🖼️';
+      }
+      if (clearBtn) clearBtn.classList.toggle('hidden', !tempCustomImage);
+      if (styleRow) styleRow.classList.toggle('hidden', !tempCustomImage);
+      document.querySelectorAll('input[name="v45CustomFrame"]').forEach(r => {
+        r.checked = r.value === tempCustomFrame;
+      });
+    };
 
     const drawGrid = () => {
+      const customTile = tempCustomImage ? `
+        <div class="v45-char-item ${tempCharId === 'custom' ? 'selected' : ''}" data-char="custom">
+          <img src="${tempCustomImage}" alt="Ảnh yêu thích">
+          <div class="text-xs font-black text-purple-800">⭐ Ảnh của em</div>
+        </div>
+      ` : '';
+
       grid.innerHTML = CHARACTERS.map(c => `
         <div class="v45-char-item ${c.id === tempCharId ? 'selected' : ''}" data-char="${c.id}">
           ${c.svg}
           <div class="text-xs font-black text-slate-800">${c.label}</div>
         </div>
-      `).join('');
+      `).join('') + customTile;
+
       grid.querySelectorAll('.v45-char-item').forEach(el => {
         el.addEventListener('click', () => {
           tempCharId = el.getAttribute('data-char');
-          const chosen = CHARACTERS.find(x => x.id === tempCharId);
-          if (chosen && nameInp && CHARACTERS.some(x => x.defaultName === nameInp.value.trim() || !nameInp.value.trim())) {
-            nameInp.value = chosen.defaultName;
+          if (tempCharId !== 'custom') {
+            const chosen = CHARACTERS.find(x => x.id === tempCharId);
+            if (chosen && nameInp && (CHARACTERS.some(x => x.defaultName === nameInp.value.trim()) || !nameInp.value.trim())) {
+              nameInp.value = chosen.defaultName;
+            }
+            if (chosen && voiceSel) voiceSel.value = chosen.defaultVoice;
           }
-          if (chosen && voiceSel) voiceSel.value = chosen.defaultVoice;
           drawGrid();
+          syncEngineUI();
         });
       });
+      syncCustomUI();
     };
     drawGrid();
 
+    document.querySelectorAll('input[name="v45CustomFrame"]').forEach(r => {
+      r.onchange = () => { if (r.checked) tempCustomFrame = r.value; };
+    });
+
+    const imgInput = $('v45CustomImgInput');
+    $('v45PickCustomImgBtn').onclick = () => {
+      if (imgInput) { imgInput.value = ''; imgInput.click(); }
+    };
+    if (imgInput) {
+      imgInput.onchange = async () => {
+        const file = imgInput.files && imgInput.files[0];
+        if (!file) return;
+        try {
+          const opt = await optimizeCustomImageFile(file);
+          tempCustomImage = opt.dataUrl;
+          tempCustomFrame = opt.hasAlpha ? 'free' : 'framed';
+          tempCharId = 'custom';
+          drawGrid();
+          if (typeof showToast === 'function') showToast('Đã tải ảnh nhân vật yêu thích thành công!', 'success');
+        } catch (err) {
+          if (typeof showToast === 'function') showToast('Không đọc được ảnh này, em thử ảnh khác nhé!', 'warning');
+        }
+      };
+    }
+
+    $('v45ClearCustomImgBtn').onclick = () => {
+      tempCustomImage = '';
+      if (tempCharId === 'custom') tempCharId = 'fox';
+      drawGrid();
+    };
+
+    const collectDraftConfig = () => ({
+      charId: tempCharId,
+      name: (nameInp.value || 'Milo').trim(),
+      voice: voiceSel ? voiceSel.value : 'warm',
+      engine: engineSel ? engineSel.value : 'ai',
+      deviceVoiceName: devSel ? devSel.value : '',
+      rate: Number(rateSel ? rateSel.value : 1.02),
+      customImage: tempCustomImage || '',
+      customFrame: tempCustomFrame || 'free'
+    });
+
     $('v45TestVoiceBtn').onclick = () => {
-      const tempName = (nameInp.value || 'Milo').trim();
-      const prev = getCompConfig();
-      saveCompConfig({ charId: tempCharId, name: tempName, voice: voiceSel.value, rate: Number(rateSel ? rateSel.value : 1.15) });
+      const draft = collectDraftConfig();
       setVoiceOn(true);
-      renderCompanionAvatar();
-      speakVietnamese(`Xin chào ${getStudentNameOrDefault()}! Mình là ${tempName}, mình sẽ luôn cổ vũ cho bạn đạt điểm 10 nhé!`);
-      saveCompConfig(prev);
+      speakVietnamese(`Chào ${getStudentNameOrDefault()} nhé! Mình là ${draft.name}, người bạn đồng hành của em. Cố gắng lên, hôm nay chúng mình cùng đạt thật nhiều điểm 10 nào!`, draft);
     };
 
     $('v45SaveCompBtn').onclick = () => {
-      const finalName = (nameInp.value || 'Milo').trim();
-      const newCfg = { charId: tempCharId, name: finalName, voice: voiceSel.value, rate: Number(rateSel ? rateSel.value : 1.15) };
+      const newCfg = collectDraftConfig();
       saveCompConfig(newCfg);
       renderCompanionAvatar();
       if (typeof window.v48SaveCompanionToCloud === 'function') window.v48SaveCompanionToCloud(newCfg);
       modal.classList.remove('v45-open');
-      companionSay(`Xin chào ${getStudentNameOrDefault()}! Từ giờ mình là ${finalName}, người bạn đồng hành của bạn nhé!`, true);
+      companionSay(`Chào ${getStudentNameOrDefault()} nhé! Từ giờ mình là ${newCfg.name}, sẽ luôn ở bên cổ vũ cho em thật nhiệt tình!`, true);
     };
 
     modal.classList.add('v45-open');
@@ -7970,7 +8795,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             const stu = getCurrentStudent();
             if (typeof window.v48SyncCurrentSession === 'function') window.v48SyncCurrentSession(true);
             setTimeout(() => {
-              companionSay(`Chào mừng ${stu.name} quay lại góc học tập! Hôm nay mình ôn môn nào nào?`, true);
+              companionSay(`Chào mừng ${stu.name} quay lại góc học tập nhé! Hôm nay chúng mình cùng ôn môn nào nào?`, true);
             }, 350);
           }
         }
@@ -7988,7 +8813,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         unlockAudio();
         const res = origLaunch.apply(this, arguments);
         const stuName = getStudentNameOrDefault();
-        companionSay(`Cố lên ${stuName} ơi! Đọc kỹ từng câu để đạt điểm thật cao nhé!`, true, 5500);
+        companionSay(`Cố lên ${stuName} ơi! Đọc thật kỹ từng câu, bình tĩnh làm bài để đạt điểm thật cao nhé!`, true, 5500);
         return res;
       };
       wrapped.__v45 = true;
@@ -8006,7 +8831,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             const done = quizState.userAnswers.filter(a => a !== null && a !== '' && a !== -1).length;
             if (total >= 4 && done === Math.ceil(total / 2)) {
               halfCheered = true;
-              companionSay(`Giỏi lắm ${getStudentNameOrDefault()}! Em đã làm được một nửa bài rồi, cố lên nhé!`, true, 5000);
+              companionSay(`Giỏi quá ${getStudentNameOrDefault()} ơi! Em đã hoàn thành một nửa chặng đường rồi, tiếp tục phát huy nhé!`, true, 5000);
             }
           }
         } catch (_) {}
@@ -8068,12 +8893,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
               companionSay(`Chúc mừng ${stuName} đạt ${scoreNum.toFixed(1)} điểm và vừa thăng hạng lên ${newLevelTitle}! Em thật xuất sắc!`, true, 9000);
             } else if (scoreNum >= 8.0) {
               playVictoryMusic();
-              companionSay(`Chúc mừng ${stuName} đạt ${scoreNum.toFixed(1)} điểm môn ${subject}! Em làm bài rất xuất sắc!`, true, 8500);
+              companionSay(`Oa, chúc mừng ${stuName} đã đạt ${scoreNum.toFixed(1)} điểm môn ${subject}! Em làm bài xuất sắc quá đi thôi!`, true, 8500);
             } else if (scoreNum >= 5.0) {
               playNote(523.25, 0.14, 0, 0.09); playNote(659.25, 0.14, 0.12, 0.09); playNote(783.99, 0.28, 0.24, 0.1);
-              companionSay(`Khá lắm ${stuName} ơi! Em đạt ${scoreNum.toFixed(1)} điểm môn ${subject}. Xem lại các câu sai để lần sau đạt 10 điểm nhé!`, true, 8500);
+              companionSay(`Khá lắm ${stuName} ơi! Em đạt ${scoreNum.toFixed(1)} điểm môn ${subject} rồi đó. Mình xem lại những câu sai để lần sau chinh phục điểm 10 nhé!`, true, 8500);
             } else {
-              companionSay(`${stuName} đừng nản nhé! Em đạt ${scoreNum.toFixed(1)} điểm. Ôn lại một chút rồi thử sức lại, mình tin em sẽ làm tốt hơn!`, true, 8500);
+              companionSay(`${stuName} đừng buồn nhé! Em đạt ${scoreNum.toFixed(1)} điểm. Chỉ cần ôn kỹ lại một chút rồi thử sức lại, mình tin chắc em sẽ làm tốt hơn nhiều!`, true, 8500);
             }
           } catch (e) { console.warn('V4.5 submit hook:', e); }
         }, 160);
@@ -8112,23 +8937,62 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       });
     }
 
-    $('v45HideBubbleBtn')?.addEventListener('click', () => $('v45CompanionBubble')?.classList.add('v45-hidden'));
-    $('v45OpenCompPickerBtn')?.addEventListener('click', openCompanionModal);
-    $('v45CloseCompModal')?.addEventListener('click', () => $('v45CompanionModal')?.classList.remove('v45-open'));
+    let menuAutoHideTimer = null;
+    const closeCompanionMenu = () => {
+      $('v45Companion')?.classList.remove('v45-menu-open');
+      clearTimeout(menuAutoHideTimer);
+    };
+    const toggleCompanionMenu = () => {
+      const comp = $('v45Companion');
+      if (!comp) return;
+      const isOpen = comp.classList.toggle('v45-menu-open');
+      clearTimeout(menuAutoHideTimer);
+      if (isOpen) {
+        menuAutoHideTimer = setTimeout(closeCompanionMenu, 9000);
+      }
+    };
+
+    $('v45HideBubbleBtn')?.addEventListener('click', () => {
+      $('v45CompanionBubble')?.classList.add('v45-hidden');
+      stopAllSpeech();
+    });
+    $('v45OpenCompPickerBtn')?.addEventListener('click', () => {
+      closeCompanionMenu();
+      openCompanionModal();
+    });
+    $('v45CloseCompModal')?.addEventListener('click', () => {
+      stopAllSpeech();
+      $('v45CompanionModal')?.classList.remove('v45-open');
+    });
     $('v45VoiceToggleBtn')?.addEventListener('click', () => {
       const next = !isVoiceOn();
       setVoiceOn(next);
-      if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (!next) stopAllSpeech();
       renderCompanionAvatar();
-      if (next) companionSay(`Mình đã bật tiếng lại rồi nhé ${getStudentNameOrDefault()} ơi!`, true, 4000);
+      clearTimeout(menuAutoHideTimer);
+      menuAutoHideTimer = setTimeout(closeCompanionMenu, 4500);
+      if (next) companionSay(`Mình đã bật tiếng lại rồi nè, ${getStudentNameOrDefault()} ơi!`, true, 4500);
     });
-    $('v45AvatarBtn')?.addEventListener('click', () => {
+    $('v45CheerNowBtn')?.addEventListener('click', () => {
+      closeCompanionMenu();
+      const stuName = getStudentNameOrDefault();
       const tips = [
-        `${getStudentNameOrDefault()} ơi, chọn môn học rồi bấm Mở đề để bắt đầu ôn tập nhé!`,
-        `Mẹo nhỏ cho ${getStudentNameOrDefault()}: làm câu dễ trước, câu khó quay lại sau sẽ đạt điểm cao hơn đó!`,
-        `Cố lên ${getStudentNameOrDefault()}! Mỗi lần luyện tập là em lại tiến gần hơn đến hạng 1 bảng xếp hạng!`
+        `${stuName} ơi, chọn môn học yêu thích rồi bấm Mở đề để mình cùng luyện tập nhé!`,
+        `Mẹo nhỏ cho ${stuName} nè: làm câu dễ trước, câu khó quay lại suy nghĩ kỹ sau, chắc chắn điểm sẽ rất cao đó!`,
+        `Cố lên ${stuName} nhé! Mỗi bài tập hoàn thành là em lại tích thêm sao và tiến gần tới hạng 1 rồi!`,
+        `Học đều đặn mỗi ngày một chút thôi là ${stuName} sẽ giỏi lên trông thấy luôn đó!`
       ];
-      companionSay(tips[Math.floor(Math.random() * tips.length)], true, 6500);
+      companionSay(tips[Math.floor(Math.random() * tips.length)], true, 7000);
+    });
+    // Bấm vào nhân vật đồng hành -> ẩn/hiện thanh nút Bật tắt tiếng & Đổi nhân vật
+    $('v45AvatarBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      unlockAudio();
+      toggleCompanionMenu();
+    });
+    // Bấm ra vùng trống bên ngoài -> tự động thu gọn nút điều khiển cho gọn màn hình
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#v45Companion')) closeCompanionMenu();
     });
   }
 
