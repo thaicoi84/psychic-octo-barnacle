@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="4.7-k12-natural-voice">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="4.8-k12-accounts-cloud-sync">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -5838,7 +5838,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!own.length){notify('Chưa tìm thấy đề đã lưu trên trình duyệt này. Hãy nạp file Word/PDF, chờ bóc tách và kiểm tra mục Kho đề trước.','warning');return;}
       const map=subjectMap();
       const exams=own.map((e,i)=>({...e,id:String(e.id||'teacher_exam_'+i),name:String(e.name||'Đề thi '+(i+1)),t:Number(e.t)||Date.now(),n:Number(e.n)||e.questions.length,subject:SUBJECTS.includes(map[e.id])?map[e.id]:inferSubject(e)}));
-      const lbUrl=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();const pack={format:FORMAT,version:2,appName:'Phần mềm thi trắc nghiệm',exportedAt:new Date().toISOString(),examCount:exams.length,leaderboardUrl:lbUrl,exams};
+      const lbUrl=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();let accSnap=[];try{accSnap=JSON.parse(localStorage.getItem('thithu_student_accounts_v1')||'[]')||[];}catch(_){}const pack={format:FORMAT,version:2,appName:'Phần mềm thi trắc nghiệm',exportedAt:new Date().toISOString(),examCount:exams.length,leaderboardUrl:lbUrl,studentAccounts:accSnap,exams};
       downloadJson(pack);
       const msg='Đã tạo exam-bank.json gồm '+exams.length+' đề. Lưu file này vào đúng thư mục chứa index.html, thay file cũ, rồi tải LÊN TOÀN BỘ thư mục website Netlify.';
       setStatus(msg);notify(msg,'success');
@@ -5855,7 +5855,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!res.ok)throw new Error('Netlify trả về HTTP '+res.status+'.');
       const pack=await res.json();
       if(!pack||pack.format!==FORMAT||!Array.isArray(pack.exams))throw new Error('File exam-bank.json sai định dạng. Hãy dùng file được xuất từ nút “Xuất kho đề cho học sinh”.');
-      if(typeof pack.leaderboardUrl==='string'&&pack.leaderboardUrl.trim().startsWith('http')){try{localStorage.setItem('thithu_cloud_leaderboard_url_v1',pack.leaderboardUrl.trim());window.dispatchEvent(new CustomEvent('thithu:cloud-url-updated'));}catch(_){}}const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
+      if(typeof pack.leaderboardUrl==='string'&&pack.leaderboardUrl.trim().startsWith('http')){try{localStorage.setItem('thithu_cloud_leaderboard_url_v1',pack.leaderboardUrl.trim());window.dispatchEvent(new CustomEvent('thithu:cloud-url-updated'));}catch(_){}}if(Array.isArray(pack.studentAccounts)&&pack.studentAccounts.length){try{localStorage.setItem('thithu_student_accounts_v1',JSON.stringify(pack.studentAccounts));window.dispatchEvent(new CustomEvent('thithu:accounts-updated'));}catch(_){}}const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
       const sig=signature(pack),now=await allExams(),prev=now.filter(e=>e&&e.sharedSource===SOURCE);
       if(localStorage.getItem(SIG_KEY)===sig&&prev.length===valid.length){const m='Đã có '+valid.length+' đề của giáo viên trên thiết bị này. Không có bản cập nhật mới.';setStatus(m);if(!silent)notify(m,'success');return;}
       const map=subjectMap();prev.forEach(e=>delete map[e.id]);
@@ -7197,30 +7197,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 </style>
 
-<!-- MODAL KHAI BÁO TÊN HỌC SINH -->
-<div id="v45ProfileModal" role="dialog" aria-modal="true" aria-label="Khai báo thông tin học sinh">
+<!-- MODAL ĐĂNG NHẬP TÀI KHOẢN HỌC SINH (DO GIÁO VIÊN CẤP) -->
+<div id="v45ProfileModal" role="dialog" aria-modal="true" aria-label="Đăng nhập tài khoản học sinh">
   <div class="v45-modal-box">
     <div class="text-center mb-4">
-      <div class="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-sky-200 mx-auto flex items-center justify-center text-3xl mb-2">🌟</div>
-      <h2 class="text-xl font-black text-sky-900">Chào bạn nhỏ! Bạn tên là gì?</h2>
-      <p class="text-xs text-slate-600 font-semibold mt-1">Nhập tên 1 lần để lưu vào bảng xếp hạng và nhận lời cổ vũ riêng nhé!</p>
+      <div class="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-sky-200 mx-auto flex items-center justify-center text-3xl mb-2">🔐</div>
+      <h2 class="text-xl font-black text-sky-900">Đăng nhập Góc học tập</h2>
+      <p class="text-xs text-slate-600 font-semibold mt-1">Nhập tên đăng nhập và mật khẩu do giáo viên cấp để đồng bộ điểm số &amp; sao trên mọi thiết bị!</p>
     </div>
     <div class="space-y-3">
       <div>
-        <label for="v45StudentNameInput" class="block text-xs font-extrabold text-slate-700 mb-1">Họ và tên (hoặc Biệt danh của em) *</label>
-        <input id="v45StudentNameInput" type="text" maxlength="40" placeholder="Ví dụ: Minh Anh, Gia Bảo..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
+        <label for="v48LoginUserInput" class="block text-xs font-extrabold text-slate-700 mb-1">Tên đăng nhập *</label>
+        <input id="v48LoginUserInput" type="text" maxlength="40" autocomplete="username" placeholder="Ví dụ: minhanh6a" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
       </div>
       <div>
-        <label for="v45StudentClassInput" class="block text-xs font-extrabold text-slate-700 mb-1">Lớp / Khối (không bắt buộc)</label>
-        <input id="v45StudentClassInput" type="text" maxlength="20" placeholder="Ví dụ: Lớp 6A1, Lớp 5B..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 outline-none text-sm font-bold text-slate-800 bg-white">
+        <label for="v48LoginPassInput" class="block text-xs font-extrabold text-slate-700 mb-1">Mật khẩu *</label>
+        <div class="relative">
+          <input id="v48LoginPassInput" type="password" maxlength="40" autocomplete="current-password" placeholder="Nhập mật khẩu giáo viên cấp..." class="w-full px-3.5 py-2.5 pr-10 rounded-xl border-2 border-sky-200 focus:border-sky-500 outline-none text-sm font-extrabold text-slate-800 bg-white">
+          <button type="button" id="v48TogglePassBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 text-sm px-1" title="Hiện/ẩn mật khẩu">👁️</button>
+        </div>
       </div>
-      <div id="v45SavedStudentsWrap" class="hidden pt-1">
-        <div class="text-[11px] font-extrabold text-slate-500 mb-1.5">Hoặc chọn nhanh bạn đã học trên máy này:</div>
-        <div id="v45SavedStudentsList" class="flex flex-wrap gap-1.5"></div>
-      </div>
-      <button id="v45SaveProfileBtn" type="button" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm border-b-4 border-sky-700 active:translate-y-0.5 transition mt-2">
-        Bắt đầu học ngay 🚀
+      <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
+        <input id="v48RememberLogin" type="checkbox" checked class="w-4 h-4 accent-sky-600 rounded">
+        <span>Ghi nhớ đăng nhập trên thiết bị này</span>
+      </label>
+      <div id="v48LoginMsg" class="hidden px-3 py-2 rounded-xl text-xs font-bold"></div>
+      <button id="v48LoginSubmitBtn" type="button" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm border-b-4 border-sky-700 active:translate-y-0.5 transition">
+        Đăng nhập vào học ngay 🚀
       </button>
+      <div class="flex items-center justify-between pt-1">
+        <button id="v48BackToGateBtn" type="button" class="text-xs font-extrabold text-slate-500 hover:text-sky-700 transition">← Quay lại chọn vai trò</button>
+        <span id="v48LoginModeBadge" class="text-[11px] font-bold text-slate-400"></span>
+      </div>
     </div>
   </div>
 </div>
@@ -7512,66 +7520,72 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   window.v45CompanionSay = companionSay;
 
-  /* ==================== 3. KHAI BÁO HỌC SINH ==================== */
+  /* ==================== 3. TÀI KHOẢN ĐĂNG NHẬP HỌC SINH ==================== */
   function getCurrentStudent() {
-    return readJSON(PROFILE_KEY, null);
+    let s = null;
+    try { s = JSON.parse(sessionStorage.getItem(PROFILE_KEY) || 'null'); } catch (_) {}
+    if (!s) s = readJSON(PROFILE_KEY, null);
+    if (s && s.authType === 'account' && s.username) return s;
+    return null;
   }
+  window.v45GetCurrentStudent = getCurrentStudent;
+
   function getStudentNameOrDefault() {
     const s = getCurrentStudent();
     return (s && s.name) ? s.name : 'em';
   }
-  function saveCurrentStudent(name, cls) {
-    const cleanName = String(name || '').trim();
-    const cleanClass = String(cls || '').trim();
-    if (!cleanName) return null;
-    const id = 'stu_' + cleanName.toLocaleLowerCase('vi').replace(/\s+/g, '_');
-    const profile = { id, name: cleanName, className: cleanClass, updatedAt: new Date().toISOString() };
-    writeJSON(PROFILE_KEY, profile);
-    const dir = readJSON(STUDENTS_LIST_KEY, []);
-    const idx = dir.findIndex(x => x.id === id);
-    if (idx >= 0) dir[idx] = profile;
-    else dir.unshift(profile);
-    writeJSON(STUDENTS_LIST_KEY, dir.slice(0, 50));
+
+  function setLoggedInStudent(account, password, remember) {
+    const uname = String(account.username || '').trim().toLowerCase();
+    const profile = {
+      id: 'acc_' + uname,
+      username: uname,
+      password: String(password || ''),
+      name: String(account.fullName || account.name || uname).trim(),
+      className: String(account.className || '').trim(),
+      authType: 'account',
+      remember: remember !== false,
+      loggedInAt: new Date().toISOString()
+    };
+    try { sessionStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {}
+    if (remember !== false) writeJSON(PROFILE_KEY, profile);
+    else { try { localStorage.removeItem(PROFILE_KEY); } catch (_) {} }
+
+    if (account.companionConfig && typeof account.companionConfig === 'object' && account.companionConfig.charId) {
+      saveCompConfig(account.companionConfig);
+      renderCompanionAvatar();
+    }
     return profile;
   }
+  window.v48SetLoggedInStudent = setLoggedInStudent;
+
+  function logoutStudent() {
+    try {
+      sessionStorage.removeItem(PROFILE_KEY);
+      localStorage.removeItem(PROFILE_KEY);
+    } catch (_) {}
+    renderStudentDashboard();
+    openProfileModal(true);
+    if (typeof showToast === 'function') showToast('Đã đăng xuất tài khoản học sinh.', 'info');
+  }
+  window.v48LogoutStudent = logoutStudent;
 
   function openProfileModal(force) {
     const modal = $('v45ProfileModal');
     if (!modal) return;
-    const cur = getCurrentStudent();
-    const nameInp = $('v45StudentNameInput');
-    const clsInp = $('v45StudentClassInput');
-    if (nameInp) nameInp.value = cur ? cur.name : '';
-    if (clsInp) clsInp.value = cur ? (cur.className || '') : '';
-
-    const dir = readJSON(STUDENTS_LIST_KEY, []);
-    const wrap = $('v45SavedStudentsWrap');
-    const list = $('v45SavedStudentsList');
-    if (wrap && list) {
-      if (dir.length) {
-        wrap.classList.remove('hidden');
-        list.innerHTML = dir.map(s => `
-          <button type="button" data-pick-stu="${esc(s.id)}" class="px-2.5 py-1 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-extrabold transition">
-            🎒 ${esc(s.name)}${s.className ? ' (' + esc(s.className) + ')' : ''}
-          </button>
-        `).join('');
-        list.querySelectorAll('[data-pick-stu]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const hit = dir.find(x => x.id === btn.getAttribute('data-pick-stu'));
-            if (hit) {
-              saveCurrentStudent(hit.name, hit.className);
-              modal.classList.remove('v45-open');
-              renderStudentDashboard();
-              companionSay(`Chào mừng ${hit.name} quay lại góc học tập! Hôm nay mình cùng chinh phục điểm 10 nhé!`, true);
-            }
-          });
-        });
-      } else {
-        wrap.classList.add('hidden');
-      }
+    const uInp = $('v48LoginUserInput');
+    const pInp = $('v48LoginPassInput');
+    const msgEl = $('v48LoginMsg');
+    const badge = $('v48LoginModeBadge');
+    if (msgEl) { msgEl.classList.add('hidden'); msgEl.textContent = ''; }
+    if (pInp) pInp.value = '';
+    if (badge) {
+      badge.textContent = (window.v46GetCloudUrl && window.v46GetCloudUrl())
+        ? '🟢 Đồng bộ đám mây'
+        : '⚪ Chế độ cục bộ';
     }
     modal.classList.add('v45-open');
-    setTimeout(() => nameInp && nameInp.focus(), 60);
+    setTimeout(() => uInp && uInp.focus(), 60);
   }
   window.v45OpenProfileModal = openProfileModal;
 
@@ -7665,7 +7679,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if (r && r.id && !mergedMap.has(String(r.id))) mergedMap.set(String(r.id), r);
     });
     const allRecs = Array.from(mergedMap.values()).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-    const myRecs = stu ? allRecs.filter(r => r.studentId === stu.id) : allRecs;
+    const myRecs = stu ? allRecs.filter(r => {
+      const rid = String(r.studentId || '').toLowerCase();
+      return rid === String(stu.id || '').toLowerCase() || (stu.username && rid === String(stu.username).toLowerCase());
+    }) : [];
     const totalAttempts = myRecs.length;
     const avgScore = totalAttempts ? (myRecs.reduce((a, r) => a + Number(r.score || 0), 0) / totalAttempts).toFixed(1) : '—';
     const totalStars = myRecs.reduce((a, r) => a + Number(r.stars || 0), 0);
@@ -7696,8 +7713,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           <span class="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black">${lv.title}</span>
           <span class="px-3 py-1 rounded-full bg-amber-400/25 border border-amber-300/50 text-amber-100 text-xs font-black">⭐ ${totalStars} sao</span>
           <span class="px-3 py-1 rounded-full bg-emerald-400/25 border border-emerald-300/40 text-emerald-100 text-xs font-black">🔥 ${uniqueDays} ngày chăm chỉ</span>
-          <button type="button" onclick="window.v45OpenProfileModal(true)" class="px-3 py-1 rounded-full bg-white text-sky-800 hover:bg-sky-50 text-xs font-black shadow-sm transition">
-            ✏️ Đổi học sinh
+          ${stu && stu.username ? `<span class="px-2.5 py-1 rounded-full bg-sky-900/35 border border-white/25 text-sky-100 text-[11px] font-extrabold">👤 @${esc(stu.username)}</span>` : ''}
+          ${window.v46GetCloudUrl && window.v46GetCloudUrl() ? `<button type="button" onclick="window.v48SyncCurrentSession(false)" class="px-3 py-1 rounded-full bg-emerald-400/90 hover:bg-emerald-300 text-emerald-950 text-xs font-black shadow-sm transition">🔄 Đồng bộ</button>` : ''}
+          <button type="button" onclick="window.v48LogoutStudent()" class="px-3 py-1 rounded-full bg-white text-rose-700 hover:bg-rose-50 text-xs font-black shadow-sm transition">
+            🚪 Đăng xuất
           </button>
         </div>
         <div class="mt-3 max-w-md">
@@ -7784,10 +7803,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       s.stars += Number(r.stars || 0);
     });
     const rankedStudents = Object.values(stuMap).sort((a, b) => b.maxScore - a.maxScore || (b.sumScore / b.attempts) - (a.sumScore / a.attempts) || b.stars - a.stars);
-    const myRankIdx = stu ? rankedStudents.findIndex(x => x.id === stu.id) : -1;
+    const myRankIdx = stu ? rankedStudents.findIndex(x => String(x.id).toLowerCase() === String(stu.id).toLowerCase() || (stu.username && String(x.id).toLowerCase() === String(stu.username).toLowerCase())) : -1;
 
     const boardHTML = rankedStudents.length ? rankedStudents.slice(0, 10).map((s, i) => {
-      const isMe = stu && s.id === stu.id;
+      const isMe = stu && (String(s.id).toLowerCase() === String(stu.id).toLowerCase() || (stu.username && String(s.id).toLowerCase() === String(stu.username).toLowerCase()));
       const avg = (s.sumScore / s.attempts).toFixed(1);
       const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1);
       const mClass = i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : '';
@@ -7927,8 +7946,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
     $('v45SaveCompBtn').onclick = () => {
       const finalName = (nameInp.value || 'Milo').trim();
-      saveCompConfig({ charId: tempCharId, name: finalName, voice: voiceSel.value, rate: Number(rateSel ? rateSel.value : 1.15) });
+      const newCfg = { charId: tempCharId, name: finalName, voice: voiceSel.value, rate: Number(rateSel ? rateSel.value : 1.15) };
+      saveCompConfig(newCfg);
       renderCompanionAvatar();
+      if (typeof window.v48SaveCompanionToCloud === 'function') window.v48SaveCompanionToCloud(newCfg);
       modal.classList.remove('v45-open');
       companionSay(`Xin chào ${getStudentNameOrDefault()}! Từ giờ mình là ${finalName}, người bạn đồng hành của bạn nhé!`, true);
     };
@@ -7951,6 +7972,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             setTimeout(() => openProfileModal(true), 220);
           } else {
             const stu = getCurrentStudent();
+            if (typeof window.v48SyncCurrentSession === 'function') window.v48SyncCurrentSession(true);
             setTimeout(() => {
               companionSay(`Chào mừng ${stu.name} quay lại góc học tập! Hôm nay mình ôn môn nào nào?`, true);
             }, 350);
@@ -8005,8 +8027,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         unlockAudio();
         const stu = getCurrentStudent();
         const stuName = stu ? stu.name : 'em';
-        const oldRecs = readJSON(LEADERBOARD_KEY, []);
-        const oldMyStars = (stu ? oldRecs.filter(r => r.studentId === stu.id) : oldRecs).reduce((a, r) => a + Number(r.stars || 0), 0);
+        const _loc = readJSON(LEADERBOARD_KEY, []), _cld = readJSON('thithu_cloud_leaderboard_cache_v1', []);
+        const _mMap = new Map();
+        [..._loc, ..._cld].forEach(r => { if (r && r.id && !_mMap.has(String(r.id))) _mMap.set(String(r.id), r); });
+        const oldRecs = Array.from(_mMap.values());
+        const oldMyStars = (stu ? oldRecs.filter(r => String(r.studentId || '').toLowerCase() === String(stu.id || '').toLowerCase() || (stu.username && String(r.studentId || '').toLowerCase() === String(stu.username).toLowerCase())) : []).reduce((a, r) => a + Number(r.stars || 0), 0);
         const oldLevelTitle = getLevelInfo(oldMyStars).title;
 
         const res = origSub.apply(this, arguments);
@@ -8064,25 +8089,31 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   function bindUIEvents() {
-    const saveProfBtn = $('v45SaveProfileBtn');
-    if (saveProfBtn) {
-      saveProfBtn.addEventListener('click', () => {
-        const name = ($('v45StudentNameInput')?.value || '').trim();
-        const cls = ($('v45StudentClassInput')?.value || '').trim();
-        if (!name) {
-          if (typeof showToast === 'function') showToast('Em hãy nhập tên của mình trước nhé!', 'warning');
-          $('v45StudentNameInput')?.focus();
-          return;
-        }
-        saveCurrentStudent(name, cls);
-        $('v45ProfileModal')?.classList.remove('v45-open');
-        renderStudentDashboard();
-        companionSay(`Chào ${name}! Mình là ${getCompConfig().name}. Rất vui được đồng hành cùng ${name} ôn tập hôm nay!`, true);
+    const loginBtn = $('v48LoginSubmitBtn');
+    if (loginBtn) {
+      loginBtn.addEventListener('click', () => {
+        if (typeof window.v48HandleStudentLogin === 'function') window.v48HandleStudentLogin();
       });
     }
-    const nameInp = $('v45StudentNameInput');
-    if (nameInp) {
-      nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('v45SaveProfileBtn')?.click(); } });
+    ['v48LoginUserInput', 'v48LoginPassInput'].forEach(id => {
+      const el = $(id);
+      if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('v48LoginSubmitBtn')?.click(); } });
+    });
+    const togglePassBtn = $('v48TogglePassBtn');
+    if (togglePassBtn) {
+      togglePassBtn.addEventListener('click', () => {
+        const p = $('v48LoginPassInput');
+        if (!p) return;
+        p.type = p.type === 'password' ? 'text' : 'password';
+      });
+    }
+    const backBtn = $('v48BackToGateBtn');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => {
+        $('v45ProfileModal')?.classList.remove('v45-open');
+        const gate = $('v40RoleGate');
+        if (gate) { gate.style.display = 'flex'; gate.classList.remove('v40-hidden'); }
+      });
     }
 
     $('v45HideBubbleBtn')?.addEventListener('click', () => $('v45CompanionBubble')?.classList.add('v45-hidden'));
@@ -8126,45 +8157,61 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
-<!-- ==================== V4.6: CLOUD LEADERBOARD VIA GOOGLE SHEETS (APPS SCRIPT) ==================== -->
+<!-- ==================== V4.6 + V4.8: CLOUD LEADERBOARD & TEACHER-MANAGED STUDENT ACCOUNTS (GOOGLE SHEETS) ==================== -->
 <style id="v46-cloud-style">
-  #v46CloudTeacherCard {
+  #v46CloudTeacherCard, #v48AccountManagerCard {
     margin-top: 12px;
-    padding: 13px 14px;
-    border-radius: 14px;
+    padding: 14px 15px;
+    border-radius: 16px;
     background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
     border: 1.5px solid #a7f3d0;
     color: #064e3b;
     font-size: 12px;
     line-height: 1.55;
   }
-  #v46CloudTeacherCard h5 {
+  #v48AccountManagerCard {
+    background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+    border-color: #bfdbfe;
+    color: #1e3a8a;
+  }
+  #v46CloudTeacherCard h5, #v48AccountManagerCard h5 {
     font-size: 13px;
     font-weight: 900;
-    color: #065f46;
     margin: 0 0 6px;
     display: flex;
     align-items: center;
     gap: 6px;
   }
-  #v46CloudUrlInput {
+  #v46CloudUrlInput, .v48-inp {
     width: 100%;
-    padding: 9px 11px;
+    padding: 8px 10px;
     border-radius: 10px;
-    border: 1.5px solid #6ee7b7;
+    border: 1.5px solid #93c5fd;
     background: #ffffff;
     color: #0f172a;
     font-size: 12px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
     outline: none;
+  }
+  #v46CloudUrlInput {
+    border-color: #6ee7b7;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 500;
     margin: 6px 0 8px;
   }
-  #v46CloudUrlInput:focus { border-color: #059669; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
+  #v46CloudUrlInput:focus, .v48-inp:focus { border-color: #0284c7; box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15); }
   .v46-btn-row { display: flex; flex-wrap: wrap; gap: 7px; }
   .v46-btn-save { background: #059669 !important; color: #fff !important; }
   .v46-btn-copy { background: #0284c7 !important; color: #fff !important; }
   .v46-btn-clear { background: #fee2e2 !important; color: #b91c1c !important; }
-  #v46CloudStatus { margin-top: 7px; font-size: 11px; font-weight: 700; color: #047857; }
+  .v48-btn-primary { background: #4f46e5 !important; color: #fff !important; }
+  .v48-btn-soft { background: #e0e7ff !important; color: #3730a3 !important; }
+  #v46CloudStatus, #v48AccStatus { margin-top: 7px; font-size: 11px; font-weight: 700; }
+  .v48-acc-table { width: 100%; border-collapse: collapse; margin-top: 8px; background: #fff; border-radius: 12px; overflow: hidden; font-size: 11.5px; }
+  .v48-acc-table th { background: #e0e7ff; color: #1e1b4b; text-align: left; padding: 8px 8px; font-weight: 800; }
+  .v48-acc-table td { padding: 7px 8px; border-top: 1px solid #e2e8f0; vertical-align: middle; }
+  .v48-mini-act { padding: 4px 7px !important; min-height: 26px !important; font-size: 10.5px !important; border-radius: 7px !important; margin: 1px !important; }
+  body.v22-student-mode #v48AccountManagerCard { display: none !important; }
 </style>
 
 <script id="v46-cloud-leaderboard-script">
@@ -8176,29 +8223,57 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   const URL_KEY = 'thithu_cloud_leaderboard_url_v1';
   const CACHE_KEY = 'thithu_cloud_leaderboard_cache_v1';
+  const ACCOUNTS_KEY = 'thithu_student_accounts_v1';
+  const ADMIN_PIN_KEY = 'thithu_teacher_admin_pin_v1';
 
-  const APPS_SCRIPT_CODE = `// Dán toàn bộ đoạn mã này vào Google Sheets -> Tiện ích mở rộng -> Apps Script
-// Sau đó bấm Triển khai (Deploy) -> Tùy chọn triển khai mới -> Ứng dụng web (Web app)
-// Thực thi dưới dạng: Tôi (Me) | Người có quyền truy cập: Bất kỳ ai (Anyone)
+  const APPS_SCRIPT_CODE = `// =========================================================================
+// MÃ KẾT NỐI GOOGLE SHEETS: TÀI KHOẢN HỌC SINH + BẢNG XẾP HẠNG + ĐIỂM SAO
+// Hướng dẫn:
+// 1. Vào Google Sheets -> Tiện ích mở rộng -> Apps Script -> Dán toàn bộ mã này.
+// 2. Có thể đổi mã PIN quản trị của giáo viên ở dòng ADMIN_PIN bên dưới.
+// 3. Bấm Triển khai (Deploy) -> Tùy chọn triển khai mới (hoặc Quản lý triển khai -> Phiên bản mới)
+//    - Loại: Ứng dụng web (Web app)
+//    - Thực thi dưới dạng: Tôi (Me)
+//    - Người có quyền truy cập: Bất kỳ ai (Anyone)
+// =========================================================================
 
-const SHEET_NAME = 'BangXepHang';
+const ADMIN_PIN = '123456'; // Giáo viên có thể đổi mã PIN quản trị tại đây
+const SCORE_SHEET = 'BangXepHang';
+const ACCOUNT_SHEET = 'TaiKhoanHocSinh';
 
-function getSheet_() {
+function getScoreSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(SHEET_NAME);
+  let sh = ss.getSheetByName(SCORE_SHEET);
   if (!sh) {
-    sh = ss.insertSheet(SHEET_NAME);
+    sh = ss.insertSheet(SCORE_SHEET);
     sh.appendRow(['id', 'date', 'studentId', 'studentName', 'studentClass', 'examName', 'subject', 'score', 'stars', 'totalQ', 'correctQ']);
     sh.setFrozenRows(1);
   }
   return sh;
 }
 
-function doGet(e) {
-  const sh = getSheet_();
+function getAccountSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(ACCOUNT_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(ACCOUNT_SHEET);
+    sh.appendRow(['username', 'password', 'fullName', 'className', 'status', 'createdAt', 'companionConfig']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function jsonOut_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function readAllScores_() {
+  const sh = getScoreSheet_();
   const values = sh.getDataRange().getValues();
   const rows = [];
-  for (let i = Math.max(1, values.length - 1000); i < values.length; i++) {
+  for (let i = Math.max(1, values.length - 1500); i < values.length; i++) {
     const r = values[i];
     if (!r[0] || !r[3]) continue;
     rows.push({
@@ -8215,44 +8290,217 @@ function doGet(e) {
       correctQ: Number(r[10]) || 0
     });
   }
-  return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, count: rows.length, records: rows.reverse() }))
-    .setMimeType(ContentService.MimeType.JSON);
+  return rows.reverse();
+}
+
+function readAllAccounts_() {
+  const sh = getAccountSheet_();
+  const values = sh.getDataRange().getValues();
+  const list = [];
+  for (let i = 1; i < values.length; i++) {
+    const r = values[i];
+    const uname = String(r[0] || '').trim().toLowerCase();
+    if (!uname) continue;
+    let comp = null;
+    try { if (r[6]) comp = JSON.parse(String(r[6])); } catch (_) {}
+    list.push({
+      rowIndex: i + 1,
+      username: uname,
+      password: String(r[1] || '').trim(),
+      fullName: String(r[2] || '').trim(),
+      className: String(r[3] || '').trim(),
+      status: String(r[4] || 'active').trim().toLowerCase() === 'locked' ? 'locked' : 'active',
+      createdAt: String(r[5] || ''),
+      companionConfig: comp
+    });
+  }
+  return list;
+}
+
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'leaderboard';
+    if (action === 'listAccounts') {
+      const pin = String((e.parameter && e.parameter.adminPin) || '').trim();
+      if (pin !== ADMIN_PIN) return jsonOut_({ ok: false, error: 'Sai mã PIN giáo viên!' });
+      const accounts = readAllAccounts_();
+      const scores = readAllScores_();
+      const statsMap = {};
+      scores.forEach(s => {
+        const key = String(s.studentId || '').toLowerCase().replace(/^acc_/, '');
+        if (!statsMap[key]) statsMap[key] = { attempts: 0, stars: 0 };
+        statsMap[key].attempts++;
+        statsMap[key].stars += Number(s.stars) || 0;
+      });
+      const enriched = accounts.map(a => ({
+        username: a.username,
+        password: a.password,
+        fullName: a.fullName,
+        className: a.className,
+        status: a.status,
+        createdAt: a.createdAt,
+        attempts: (statsMap[a.username] && statsMap[a.username].attempts) || 0,
+        stars: (statsMap[a.username] && statsMap[a.username].stars) || 0
+      }));
+      return jsonOut_({ ok: true, accounts: enriched, recordsCount: scores.length });
+    }
+    const records = readAllScores_();
+    return jsonOut_({ ok: true, count: records.length, records: records });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  }
 }
 
 function doPost(e) {
   try {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
-    const data = JSON.parse(raw);
-    if (!data || !data.studentName) {
-      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Missing studentName' }))
-        .setMimeType(ContentService.MimeType.JSON);
+    const body = JSON.parse(raw);
+    const action = body.action || 'submitScore';
+
+    // 1. Học sinh đăng nhập -> xác thực và trả về toàn bộ thành tích + sao + nhân vật đồng hành
+    if (action === 'login') {
+      const uname = String(body.username || '').trim().toLowerCase();
+      const pass = String(body.password || '').trim();
+      if (!uname || !pass) return jsonOut_({ ok: false, error: 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!' });
+      const accounts = readAllAccounts_();
+      const hit = accounts.find(a => a.username === uname);
+      if (!hit || hit.password !== pass) {
+        return jsonOut_({ ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu. Hãy kiểm tra lại thông tin giáo viên đã cấp!' });
+      }
+      if (hit.status === 'locked') {
+        return jsonOut_({ ok: false, error: 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ giáo viên!' });
+      }
+      const records = readAllScores_();
+      return jsonOut_({
+        ok: true,
+        account: {
+          username: hit.username,
+          fullName: hit.fullName,
+          className: hit.className,
+          status: hit.status,
+          companionConfig: hit.companionConfig
+        },
+        records: records
+      });
     }
-    const sh = getSheet_();
-    sh.appendRow([
-      String(data.id || ('lb_' + Date.now())),
-      String(data.date || new Date().toISOString()),
-      String(data.studentId || ''),
-      String(data.studentName || ''),
-      String(data.studentClass || ''),
-      String(data.examName || ''),
-      String(data.subject || 'Tổng hợp'),
-      Number(data.score) || 0,
-      Number(data.stars) || 0,
-      Number(data.totalQ) || 0,
-      Number(data.correctQ) || 0
-    ]);
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: true }))
-      .setMimeType(ContentService.MimeType.JSON);
+
+    // 2. Lưu cấu hình nhân vật đồng hành theo tài khoản học sinh
+    if (action === 'saveCompanion') {
+      const uname = String(body.username || '').trim().toLowerCase();
+      const pass = String(body.password || '').trim();
+      const accounts = readAllAccounts_();
+      const hit = accounts.find(a => a.username === uname && a.password === pass);
+      if (!hit) return jsonOut_({ ok: false, error: 'Không xác thực được tài khoản.' });
+      const sh = getAccountSheet_();
+      sh.getRange(hit.rowIndex, 7).setValue(JSON.stringify(body.companionConfig || {}));
+      return jsonOut_({ ok: true });
+    }
+
+    // 3. Lưu kết quả thi lên bảng BangXepHang
+    if (action === 'submitScore') {
+      const data = body.record || body;
+      if (!data || !data.studentName) return jsonOut_({ ok: false, error: 'Thiếu thông tin học sinh.' });
+      const sh = getScoreSheet_();
+      sh.appendRow([
+        String(data.id || ('lb_' + Date.now())),
+        String(data.date || new Date().toISOString()),
+        String(data.studentId || ''),
+        String(data.studentName || ''),
+        String(data.studentClass || ''),
+        String(data.examName || ''),
+        String(data.subject || 'Tổng hợp'),
+        Number(data.score) || 0,
+        Number(data.stars) || 0,
+        Number(data.totalQ) || 0,
+        Number(data.correctQ) || 0
+      ]);
+      return jsonOut_({ ok: true });
+    }
+
+    // Các thao tác quản trị tài khoản (yêu cầu ADMIN_PIN)
+    const pin = String(body.adminPin || '').trim();
+    if (pin !== ADMIN_PIN) return jsonOut_({ ok: false, error: 'Sai mã PIN quản trị của giáo viên!' });
+
+    const sh = getAccountSheet_();
+    const accounts = readAllAccounts_();
+
+    // 4. Thêm hoặc cập nhật 1 tài khoản
+    if (action === 'upsertAccount') {
+      const acc = body.account || {};
+      const uname = String(acc.username || '').trim().toLowerCase().replace(/\\s+/g, '');
+      const pass = String(acc.password || '').trim();
+      const fullName = String(acc.fullName || '').trim();
+      const className = String(acc.className || '').trim();
+      const status = acc.status === 'locked' ? 'locked' : 'active';
+      if (!uname || !pass || !fullName) return jsonOut_({ ok: false, error: 'Thiếu tên đăng nhập, mật khẩu hoặc họ tên!' });
+      const hit = accounts.find(a => a.username === uname);
+      if (hit) {
+        sh.getRange(hit.rowIndex, 2, 1, 4).setValues([[pass, fullName, className, status]]);
+      } else {
+        sh.appendRow([uname, pass, fullName, className, status, new Date().toISOString(), '']);
+      }
+      return jsonOut_({ ok: true, mode: hit ? 'updated' : 'created' });
+    }
+
+    // 5. Thêm hàng loạt tài khoản
+    if (action === 'bulkAddAccounts') {
+      const list = Array.isArray(body.accounts) ? body.accounts : [];
+      let added = 0, updated = 0;
+      const map = {};
+      accounts.forEach(a => { map[a.username] = a; });
+      list.forEach(acc => {
+        const uname = String(acc.username || '').trim().toLowerCase().replace(/\\s+/g, '');
+        const pass = String(acc.password || '').trim();
+        const fullName = String(acc.fullName || '').trim();
+        const className = String(acc.className || '').trim();
+        if (!uname || !pass || !fullName) return;
+        if (map[uname]) {
+          sh.getRange(map[uname].rowIndex, 2, 1, 3).setValues([[pass, fullName, className]]);
+          updated++;
+        } else {
+          sh.appendRow([uname, pass, fullName, className, 'active', new Date().toISOString(), '']);
+          added++;
+        }
+      });
+      return jsonOut_({ ok: true, added: added, updated: updated });
+    }
+
+    // 6. Khóa / Mở khóa tài khoản
+    if (action === 'toggleLock') {
+      const uname = String(body.username || '').trim().toLowerCase();
+      const hit = accounts.find(a => a.username === uname);
+      if (!hit) return jsonOut_({ ok: false, error: 'Không tìm thấy tài khoản!' });
+      const nextStatus = body.status === 'locked' ? 'locked' : 'active';
+      sh.getRange(hit.rowIndex, 5).setValue(nextStatus);
+      return jsonOut_({ ok: true, status: nextStatus });
+    }
+
+    // 7. Xóa tài khoản
+    if (action === 'deleteAccount') {
+      const uname = String(body.username || '').trim().toLowerCase();
+      const hit = accounts.find(a => a.username === uname);
+      if (!hit) return jsonOut_({ ok: false, error: 'Không tìm thấy tài khoản!' });
+      sh.deleteRow(hit.rowIndex);
+      return jsonOut_({ ok: true });
+    }
+
+    return jsonOut_({ ok: false, error: 'Yêu cầu không hợp lệ: ' + action });
   } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonOut_({ ok: false, error: String(err) });
   }
 }`;
 
   const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const readJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+
+  function stripVN(str) {
+    return String(str || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
 
   function getCloudUrl() {
     const saved = (localStorage.getItem(URL_KEY) || '').trim();
@@ -8264,13 +8512,49 @@ function doPost(e) {
   }
   window.v46GetCloudUrl = getCloudUrl;
 
+  function getAdminPin() {
+    return (localStorage.getItem(ADMIN_PIN_KEY) || '123456').trim();
+  }
+
   function setCloudStatus(msg, isErr) {
     const el = $('v46CloudStatus');
     if (!el) return;
     el.textContent = msg;
     el.style.color = isErr ? '#dc2626' : '#047857';
   }
+  function setAccStatus(msg, isErr) {
+    const el = $('v48AccStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isErr ? '#dc2626' : '#1d4ed8';
+  }
 
+  async function postGas(payload) {
+    const url = getCloudUrl();
+    if (!url) throw new Error('Chưa kết nối Google Sheets.');
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const txt = await res.text();
+    try { return JSON.parse(txt); } catch (_) { throw new Error('Phản hồi từ Google Apps Script không phải JSON. Hãy kiểm tra lại bản triển khai Web App!'); }
+  }
+
+  async function getGas(params) {
+    const url = getCloudUrl();
+    if (!url) throw new Error('Chưa kết nối Google Sheets.');
+    const u = new URL(url);
+    Object.entries(params || {}).forEach(([k, v]) => u.searchParams.set(k, String(v)));
+    u.searchParams.set('t', String(Date.now()));
+    const res = await fetch(u.toString(), { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  }
+
+  /* ==================== 1. ĐỒNG BỘ BẢNG XẾP HẠNG & NỘP ĐIỂM ==================== */
   let isFetching = false;
   async function fetchCloudLeaderboard(silent) {
     const url = getCloudUrl();
@@ -8279,13 +8563,9 @@ function doPost(e) {
     const btn = $('v46RefreshCloudBtn');
     if (btn) { btn.disabled = true; btn.textContent = 'Đang tải…'; }
     try {
-      const u = new URL(url);
-      u.searchParams.set('t', String(Date.now()));
-      const res = await fetch(u.toString(), { method: 'GET', cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      const data = await getGas({ action: 'leaderboard' });
       if (!data || !Array.isArray(data.records)) throw new Error('Dữ liệu trả về không đúng định dạng.');
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data.records.slice(0, 1000))); } catch (_) {}
+      writeJSON(CACHE_KEY, data.records.slice(0, 1500));
       if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
       setCloudStatus(`✅ Đã kết nối thành công! Đang có ${data.records.length} lượt làm bài trên Google Sheets.`, false);
       if (!silent && typeof showToast === 'function') {
@@ -8293,11 +8573,9 @@ function doPost(e) {
       }
       return true;
     } catch (err) {
-      console.warn('V4.6 fetch cloud leaderboard:', err);
-      setCloudStatus('⚠ Không đọc được Google Sheets: ' + (err.message || err) + '. Kiểm tra lại quyền "Bất kỳ ai" (Anyone) khi triển khai Apps Script.', true);
-      if (!silent && typeof showToast === 'function') {
-        showToast('Chưa tải được bảng xếp hạng trực tuyến. Kiểm tra kết nối mạng!', 'warning');
-      }
+      console.warn('V4.8 fetch cloud leaderboard:', err);
+      setCloudStatus('⚠ Không đọc được Google Sheets: ' + (err.message || err), true);
+      if (!silent && typeof showToast === 'function') showToast('Chưa tải được bảng xếp hạng trực tuyến!', 'warning');
       return false;
     } finally {
       isFetching = false;
@@ -8311,99 +8589,601 @@ function doPost(e) {
     const url = getCloudUrl();
     if (!url || !record) return;
     try {
-      await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(record)
-      });
-      setTimeout(() => fetchCloudLeaderboard(true), 1200);
+      await postGas({ action: 'submitScore', record });
+      setTimeout(() => fetchCloudLeaderboard(true), 1000);
     } catch (err) {
-      // Fallback no-cors trong trường hợp trình duyệt chặn phản hồi redirect của Apps Script
       try {
         await fetch(url, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(record)
+          body: JSON.stringify({ action: 'submitScore', record })
         });
-        setTimeout(() => fetchCloudLeaderboard(true), 1800);
-      } catch (e2) {
-        console.warn('V4.6 push score failed:', e2);
-      }
+        setTimeout(() => fetchCloudLeaderboard(true), 1600);
+      } catch (e2) { console.warn('V4.8 push score failed:', e2); }
     }
   }
   window.v46PushScoreToCloud = pushScoreToCloud;
 
-  function ensureTeacherCloudCard() {
-    const teacherPanel = $('v361TeacherPanel');
-    if (!teacherPanel || $('v46CloudTeacherCard')) return;
+  async function saveCompanionToCloud(cfg) {
+    const url = getCloudUrl();
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    if (!url || !stu || !stu.username || !stu.password) return;
+    try {
+      await postGas({ action: 'saveCompanion', username: stu.username, password: stu.password, companionConfig: cfg });
+    } catch (err) { console.warn('V4.8 save companion cloud:', err); }
+  }
+  window.v48SaveCompanionToCloud = saveCompanionToCloud;
 
-    const card = document.createElement('div');
-    card.id = 'v46CloudTeacherCard';
-    card.innerHTML = `
-      <h5>🌐 BẢNG XẾP HẠNG TRỰC TUYẾN TOÀN LỚP (GOOGLE SHEETS)</h5>
-      <div>Dán đường dẫn <b>Web App URL</b> từ Google Apps Script vào đây để học sinh ở nhiều máy khác nhau thấy được bảng xếp hạng của nhau. Đường dẫn này sẽ <b>tự động đóng gói vào file exam-bank.json</b> khi thầy/cô bấm Xuất kho đề!</div>
-      <input id="v46CloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${(getCloudUrl() || '').replace(/"/g, '&quot;')}">
-      <div class="v46-btn-row">
-        <button type="button" id="v46SaveUrlBtn" class="v46-btn-save">💾 Lưu &amp; Kiểm tra kết nối</button>
-        <button type="button" id="v46CopyScriptBtn" class="v46-btn-copy">📋 Sao chép mã Apps Script</button>
-        <button type="button" id="v46ClearUrlBtn" class="v46-btn-clear">Ngắt kết nối</button>
+  /* ==================== 2. ĐĂNG NHẬP & ĐỒNG BỘ XUYÊN THIẾT BỊ CHO HỌC SINH ==================== */
+  function showLoginMsg(text, isErr) {
+    const el = $('v48LoginMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'px-3 py-2 rounded-xl text-xs font-bold ' + (isErr ? 'bg-rose-50 border border-rose-200 text-rose-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700');
+    el.classList.remove('hidden');
+  }
+
+  async function handleStudentLogin() {
+    const uname = ($('v48LoginUserInput')?.value || '').trim().toLowerCase();
+    const pass = ($('v48LoginPassInput')?.value || '').trim();
+    const remember = $('v48RememberLogin') ? $('v48RememberLogin').checked : true;
+    const btn = $('v48LoginSubmitBtn');
+
+    if (!uname || !pass) {
+      showLoginMsg('Em hãy nhập đầy đủ Tên đăng nhập và Mật khẩu nhé!', true);
+      return;
+    }
+
+    const url = getCloudUrl();
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang kiểm tra tài khoản…'; }
+
+    try {
+      if (url) {
+        const resp = await postGas({ action: 'login', username: uname, password: pass });
+        if (!resp || !resp.ok) {
+          showLoginMsg((resp && resp.error) || 'Sai tên đăng nhập hoặc mật khẩu!', true);
+          return;
+        }
+        if (Array.isArray(resp.records)) {
+          writeJSON(CACHE_KEY, resp.records.slice(0, 1500));
+        }
+        const profile = window.v48SetLoggedInStudent(resp.account, pass, remember);
+        $('v45ProfileModal')?.classList.remove('v45-open');
+        if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+        if (typeof window.v45CompanionSay === 'function') {
+          window.v45CompanionSay(`Chào mừng ${profile.name} đăng nhập! Toàn bộ thành tích và điểm sao của em đã được cập nhật sẵn sàng rồi nhé!`, true);
+        }
+        if (typeof showToast === 'function') showToast(`Xin chào ${profile.name}! Đã đồng bộ thành tích từ tài khoản.`, 'success');
+      } else {
+        // Chế độ cục bộ (dùng danh sách tài khoản trong exam-bank.json hoặc tạo trên máy này)
+        const localAccounts = readJSON(ACCOUNTS_KEY, []);
+        if (!localAccounts.length) {
+          showLoginMsg('Chưa có tài khoản nào được cấp. Giáo viên hãy vào chế độ Giáo viên để tạo tài khoản học sinh hoặc kết nối Google Sheets!', true);
+          return;
+        }
+        const hit = localAccounts.find(a => String(a.username || '').toLowerCase() === uname && String(a.password || '') === pass);
+        if (!hit) {
+          showLoginMsg('Sai tên đăng nhập hoặc mật khẩu! Hãy kiểm tra lại thông tin giáo viên đã cấp.', true);
+          return;
+        }
+        if (hit.status === 'locked') {
+          showLoginMsg('Tài khoản đang bị tạm khóa. Vui lòng liên hệ giáo viên!', true);
+          return;
+        }
+        const profile = window.v48SetLoggedInStudent(hit, pass, remember);
+        $('v45ProfileModal')?.classList.remove('v45-open');
+        if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+        if (typeof window.v45CompanionSay === 'function') {
+          window.v45CompanionSay(`Chào mừng ${profile.name}! Mình cùng bắt đầu ôn tập hôm nay nhé!`, true);
+        }
+      }
+    } catch (err) {
+      console.warn('V4.8 login error:', err);
+      showLoginMsg('Lỗi kết nối máy chủ Google Sheets: ' + (err.message || err) + '. Hãy kiểm tra mạng hoặc nhờ giáo viên kiểm tra lại link Apps Script!', true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Đăng nhập vào học ngay 🚀'; }
+    }
+  }
+  window.v48HandleStudentLogin = handleStudentLogin;
+
+  // Đồng bộ lại phiên đăng nhập hiện tại (khi mở lại trên máy đã lưu phiên hoặc bấm nút Đồng bộ)
+  async function syncCurrentSession(silent) {
+    const url = getCloudUrl();
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    if (!url || !stu || !stu.username) return;
+    try {
+      if (stu.password) {
+        const resp = await postGas({ action: 'login', username: stu.username, password: stu.password });
+        if (resp && resp.ok) {
+          if (Array.isArray(resp.records)) writeJSON(CACHE_KEY, resp.records.slice(0, 1500));
+          window.v48SetLoggedInStudent(resp.account, stu.password, stu.remember !== false);
+          if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+          if (!silent && typeof showToast === 'function') showToast('Đã đồng bộ điểm số, sao và hồ sơ mới nhất!', 'success');
+        } else if (resp && resp.error && /khóa|sai/i.test(resp.error)) {
+          if (typeof showToast === 'function') showToast(resp.error, 'warning');
+          if (typeof window.v48LogoutStudent === 'function') window.v48LogoutStudent();
+        }
+      } else {
+        await fetchCloudLeaderboard(silent);
+      }
+    } catch (err) {
+      if (!silent && typeof showToast === 'function') showToast('Chưa đồng bộ được: kiểm tra kết nối mạng!', 'warning');
+    }
+  }
+  window.v48SyncCurrentSession = syncCurrentSession;
+
+  // Đồng bộ dữ liệu cho cửa sổ "Xem tiến độ" theo đúng tài khoản đang đăng nhập (kể cả khi sang trình duyệt mới)
+  function enhanceProgressModalForAccount() {
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    if (!document.body.classList.contains('v22-student-mode') || !stu) return;
+    const host = $('localProgressContent');
+    if (!host) return;
+    const localRecs = readJSON('thithu_leaderboard_records_v1', []);
+    const cloudRecs = readJSON(CACHE_KEY, []);
+    const map = new Map();
+    [...localRecs, ...cloudRecs].forEach(r => { if (r && r.id && !map.has(String(r.id))) map.set(String(r.id), r); });
+    const mine = Array.from(map.values())
+      .filter(r => String(r.studentId || '').toLowerCase() === String(stu.id).toLowerCase() || String(r.studentId || '').toLowerCase() === String(stu.username).toLowerCase())
+      .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+    const totalStars = mine.reduce((a, r) => a + (Number(r.stars) || 0), 0);
+    const avg = mine.length ? (mine.reduce((a, r) => a + (Number(r.score) || 0), 0) / mine.length).toFixed(1) : '—';
+    const best = mine.length ? Math.max(...mine.map(r => Number(r.score) || 0)).toFixed(1) : '—';
+
+    const rowsHtml = mine.length ? mine.map(r => `
+      <div class="border rounded-xl p-3 mb-2 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-extrabold text-sm text-slate-800">${esc(r.examName || 'Bài thi')}</div>
+          <div class="text-xs text-slate-500 mt-0.5">${esc(r.subject || 'Tổng hợp')} · ${new Date(r.date).toLocaleString('vi-VN', { hour12: false })}</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">⭐ +${Number(r.stars) || 0}</span>
+          <span class="px-3 py-1 rounded-full ${Number(r.score) >= 8 ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'} text-sm font-black">${Number(r.score).toFixed(1)}/10</span>
+        </div>
       </div>
-      <div id="v46CloudStatus">${getCloudUrl() ? 'Đã lưu đường dẫn Google Sheets. Nhớ bấm "Xuất kho đề" để gửi cấu hình cho học sinh.' : 'Chưa kết nối (đang chạy bảng xếp hạng cục bộ trên từng máy).'}</div>
-    `;
-    teacherPanel.appendChild(card);
+    `).join('') : '<div class="text-center text-slate-500 py-8">Tài khoản chưa có lượt thi nào. Hãy chọn một đề để bắt đầu nhé!</div>';
 
-    $('v46SaveUrlBtn').addEventListener('click', async () => {
-      const val = ($('v46CloudUrlInput').value || '').trim();
-      if (!val || !/^https:\/\/script\.google\.com\//i.test(val)) {
-        setCloudStatus('⚠ Đường dẫn chưa hợp lệ. Link phải bắt đầu bằng https://script.google.com/macros/s/...', true);
-        if (typeof showToast === 'function') showToast('Link Web App Google Apps Script chưa đúng định dạng!', 'warning');
+    host.innerHTML = `
+      <div class="mb-4 p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-sm font-black text-sky-900">🎒 Hồ sơ học tập: ${esc(stu.name)}${stu.className ? ' (' + esc(stu.className) + ')' : ''}</div>
+          <div class="text-xs text-sky-700 font-semibold">Tài khoản: @${esc(stu.username)} · Dữ liệu tự động đồng bộ trên mọi thiết bị</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-5">
+        <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Tổng lượt thi</div><div class="text-2xl font-black text-slate-800 mt-1">${mine.length}</div></div>
+        <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Điểm trung bình</div><div class="text-2xl font-black text-sky-700 mt-1">${avg}</div></div>
+        <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Điểm cao nhất</div><div class="text-2xl font-black text-emerald-600 mt-1">${best}</div></div>
+        <div class="rounded-xl bg-slate-50 border p-3"><div class="text-xs text-slate-500">Tổng số sao</div><div class="text-2xl font-black text-amber-500 mt-1">⭐ ${totalStars}</div></div>
+      </div>
+      <h3 class="font-black text-slate-800 mb-3">Lịch sử làm bài của tài khoản (${mine.length} lượt)</h3>
+      <div>${rowsHtml}</div>
+    `;
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('#localProgressOpen')) setTimeout(enhanceProgressModalForAccount, 20);
+  });
+
+  /* ==================== 3. KHU VỰC GIÁO VIÊN: KẾT NỐI GOOGLE SHEETS & CẤP TÀI KHOẢN HỌC SINH ==================== */
+  let cachedAccounts = readJSON(ACCOUNTS_KEY, []);
+
+  async function refreshAccountsList(silent) {
+    const url = getCloudUrl();
+    if (!url) {
+      cachedAccounts = readJSON(ACCOUNTS_KEY, []);
+      renderAccountsTable();
+      return;
+    }
+    const pin = ($('v48AdminPinInput')?.value || getAdminPin()).trim();
+    try { localStorage.setItem(ADMIN_PIN_KEY, pin); } catch (_) {}
+    if (!silent) setAccStatus('Đang tải danh sách tài khoản từ Google Sheets…', false);
+    try {
+      const resp = await getGas({ action: 'listAccounts', adminPin: pin });
+      if (!resp || !resp.ok) {
+        setAccStatus('⚠ ' + ((resp && resp.error) || 'Không tải được danh sách tài khoản. Kiểm tra mã PIN và phiên bản Apps Script!'), true);
         return;
       }
-      try { localStorage.setItem(URL_KEY, val); } catch (_) {}
-      setCloudStatus('Đang kiểm tra kết nối tới Google Sheets…', false);
-      const ok = await fetchCloudLeaderboard(false);
-      if (ok && typeof showToast === 'function') {
-        showToast('Kết nối thành công! Hãy bấm "Xuất kho đề" để lưu link vào exam-bank.json.', 'success');
-      }
-    });
+      cachedAccounts = resp.accounts || [];
+      writeJSON(ACCOUNTS_KEY, cachedAccounts);
+      renderAccountsTable();
+      setAccStatus(`✅ Đã đồng bộ ${cachedAccounts.length} tài khoản học sinh từ Google Sheets.`, false);
+    } catch (err) {
+      setAccStatus('⚠ Chưa tải được từ Google Sheets (kiểm tra lại đã cập nhật mã Apps Script bản mới chưa): ' + (err.message || err), true);
+      renderAccountsTable();
+    }
+  }
 
-    $('v46CopyScriptBtn').addEventListener('click', () => {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(APPS_SCRIPT_CODE).then(() => {
-          if (typeof showToast === 'function') showToast('Đã sao chép mã Google Apps Script vào bộ nhớ tạm!', 'success');
-        }).catch(fallbackCopy);
-      } else fallbackCopy();
+  function buildStudentShareText(acc) {
+    const baseUrl = window.location.origin + window.location.pathname;
+    const stuLink = baseUrl.startsWith('http') ? (baseUrl + '?role=student') : 'Link phần mềm ôn thi';
+    return `🎒 TÀI KHOẢN ÔN THI CỦA EM ${acc.fullName.toUpperCase()}${acc.className ? ' (' + acc.className + ')' : ''}\n` +
+           `- Link vào thi: ${stuLink}\n` +
+           `- Tên đăng nhập: ${acc.username}\n` +
+           `- Mật khẩu: ${acc.password}`;
+  }
 
-      function fallbackCopy() {
-        const ta = document.createElement('textarea');
-        ta.value = APPS_SCRIPT_CODE;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        if (typeof showToast === 'function') showToast('Đã sao chép mã Google Apps Script!', 'success');
-      }
-    });
+  function copyTextHelper(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        if (typeof showToast === 'function') showToast(okMsg, 'success');
+      }).catch(fb);
+    } else fb();
+    function fb() {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      if (typeof showToast === 'function') showToast(okMsg, 'success');
+    }
+  }
 
-    $('v46ClearUrlBtn').addEventListener('click', () => {
-      try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch (_) {}
-      $('v46CloudUrlInput').value = '';
-      setCloudStatus('Đã ngắt kết nối Google Sheets (chuyển về chế độ cục bộ).', false);
-      if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
-      if (typeof showToast === 'function') showToast('Đã ngắt kết nối bảng xếp hạng trực tuyến.', 'info');
+  function renderAccountsTable() {
+    const wrap = $('v48AccountsTableWrap');
+    if (!wrap) return;
+    const q = ($('v48AccSearchInput')?.value || '').trim().toLowerCase();
+    const list = cachedAccounts.filter(a =>
+      !q ||
+      String(a.fullName || '').toLowerCase().includes(q) ||
+      String(a.username || '').toLowerCase().includes(q) ||
+      String(a.className || '').toLowerCase().includes(q)
+    );
+    if (!list.length) {
+      wrap.innerHTML = `<div class="p-4 text-center text-slate-500 bg-white/80 rounded-xl border border-dashed border-indigo-200 mt-2">Chưa có tài khoản học sinh nào${q ? ' khớp tìm kiếm' : ''}. Hãy cấp tài khoản đầu tiên ở biểu mẫu trên!</div>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="overflow-x-auto">
+        <table class="v48-acc-table">
+          <thead>
+            <tr>
+              <th>Họ và tên</th>
+              <th>Lớp</th>
+              <th>Tên ĐN / Mật khẩu</th>
+              <th>Thành tích</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(a => `
+              <tr>
+                <td class="font-extrabold text-slate-800">${esc(a.fullName)}</td>
+                <td class="font-bold text-slate-600">${esc(a.className || '—')}</td>
+                <td>
+                  <div class="font-mono font-extrabold text-indigo-700">${esc(a.username)}</div>
+                  <div class="font-mono text-[11px] text-slate-500">MK: ${esc(a.password)}</div>
+                </td>
+                <td class="text-slate-600 font-bold">${a.attempts || 0} lượt · ⭐ ${a.stars || 0}</td>
+                <td>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${a.status === 'locked' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                    ${a.status === 'locked' ? '🔒 Đã khóa' : '🟢 Đang mở'}
+                  </span>
+                </td>
+                <td class="whitespace-nowrap">
+                  <button type="button" data-act="copy" data-u="${esc(a.username)}" class="v48-mini-act bg-sky-100 text-sky-800 font-extrabold" title="Sao chép tài khoản gửi Zalo">📋 Gửi</button>
+                  <button type="button" data-act="edit" data-u="${esc(a.username)}" class="v48-mini-act bg-amber-100 text-amber-800 font-extrabold" title="Sửa / Đổi mật khẩu">✏️</button>
+                  <button type="button" data-act="lock" data-u="${esc(a.username)}" class="v48-mini-act ${a.status === 'locked' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'} font-extrabold" title="${a.status === 'locked' ? 'Mở khóa' : 'Khóa tài khoản'}">${a.status === 'locked' ? '🔓' : '🔒'}</button>
+                  <button type="button" data-act="del" data-u="${esc(a.username)}" class="v48-mini-act bg-rose-100 text-rose-700 font-extrabold" title="Xóa tài khoản">🗑️</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    wrap.querySelectorAll('button[data-act]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const act = btn.getAttribute('data-act');
+        const uname = btn.getAttribute('data-u');
+        const acc = cachedAccounts.find(x => x.username === uname);
+        if (!acc) return;
+
+        if (act === 'copy') {
+          copyTextHelper(buildStudentShareText(acc), `Đã sao chép tài khoản của ${acc.fullName} để gửi Zalo!`);
+        } else if (act === 'edit') {
+          if ($('v48NewFullName')) $('v48NewFullName').value = acc.fullName;
+          if ($('v48NewClass')) $('v48NewClass').value = acc.className || '';
+          if ($('v48NewUsername')) $('v48NewUsername').value = acc.username;
+          if ($('v48NewPassword')) $('v48NewPassword').value = acc.password;
+          $('v48NewPassword')?.focus();
+          setAccStatus(`Đang sửa tài khoản @${acc.username}. Nhập thông tin mới rồi bấm "Cấp / Lưu tài khoản".`, false);
+        } else if (act === 'lock') {
+          const nextStatus = acc.status === 'locked' ? 'active' : 'locked';
+          await teacherToggleLock(uname, nextStatus);
+        } else if (act === 'del') {
+          if (!confirm(`Xóa tài khoản "${acc.fullName}" (@${uname})? (Điểm thi cũ trên bảng xếp hạng vẫn được giữ nguyên)`)) return;
+          await teacherDeleteAccount(uname);
+        }
+      });
     });
   }
 
-  function bootV46() {
-    ensureTeacherCloudCard();
-    if (getCloudUrl()) fetchCloudLeaderboard(true);
+  async function teacherUpsertAccount(acc) {
+    const url = getCloudUrl();
+    const pin = ($('v48AdminPinInput')?.value || getAdminPin()).trim();
+    try { localStorage.setItem(ADMIN_PIN_KEY, pin); } catch (_) {}
 
-    // Quan sát nếu #v361TeacherPanel xuất hiện sau
+    if (url) {
+      setAccStatus(`Đang lưu tài khoản @${acc.username} lên Google Sheets…`, false);
+      try {
+        const resp = await postGas({ action: 'upsertAccount', adminPin: pin, account: acc });
+        if (!resp || !resp.ok) {
+          setAccStatus('⚠ ' + ((resp && resp.error) || 'Không lưu được tài khoản!'), true);
+          return false;
+        }
+        await refreshAccountsList(true);
+        setAccStatus(`✅ Đã lưu tài khoản @${acc.username} (${acc.fullName}) lên Google Sheets! Học sinh có thể đăng nhập ngay.`, false);
+        if (typeof showToast === 'function') showToast(`Đã cấp tài khoản @${acc.username} thành công!`, 'success');
+        return true;
+      } catch (err) {
+        setAccStatus('⚠ Lỗi gửi lên Google Sheets: ' + (err.message || err), true);
+        return false;
+      }
+    } else {
+      const idx = cachedAccounts.findIndex(x => x.username === acc.username);
+      if (idx >= 0) cachedAccounts[idx] = { ...cachedAccounts[idx], ...acc };
+      else cachedAccounts.unshift({ ...acc, createdAt: new Date().toISOString(), attempts: 0, stars: 0 });
+      writeJSON(ACCOUNTS_KEY, cachedAccounts);
+      renderAccountsTable();
+      setAccStatus(`✅ Đã lưu cục bộ tài khoản @${acc.username}. (Kết nối Google Sheets để học sinh đăng nhập từ nhiều thiết bị!)`, false);
+      if (typeof showToast === 'function') showToast(`Đã tạo tài khoản @${acc.username} (cục bộ).`, 'success');
+      return true;
+    }
+  }
+
+  async function teacherToggleLock(uname, nextStatus) {
+    const url = getCloudUrl();
+    const pin = ($('v48AdminPinInput')?.value || getAdminPin()).trim();
+    if (url) {
+      try {
+        const resp = await postGas({ action: 'toggleLock', adminPin: pin, username: uname, status: nextStatus });
+        if (!resp || !resp.ok) { setAccStatus('⚠ ' + ((resp && resp.error) || 'Lỗi khóa/mở tài khoản!'), true); return; }
+        await refreshAccountsList(true);
+        setAccStatus(`✅ Đã ${nextStatus === 'locked' ? 'khóa' : 'mở khóa'} tài khoản @${uname}.`, false);
+      } catch (err) { setAccStatus('⚠ Lỗi: ' + (err.message || err), true); }
+    } else {
+      const hit = cachedAccounts.find(x => x.username === uname);
+      if (hit) hit.status = nextStatus;
+      writeJSON(ACCOUNTS_KEY, cachedAccounts);
+      renderAccountsTable();
+    }
+  }
+
+  async function teacherDeleteAccount(uname) {
+    const url = getCloudUrl();
+    const pin = ($('v48AdminPinInput')?.value || getAdminPin()).trim();
+    if (url) {
+      try {
+        const resp = await postGas({ action: 'deleteAccount', adminPin: pin, username: uname });
+        if (!resp || !resp.ok) { setAccStatus('⚠ ' + ((resp && resp.error) || 'Lỗi xóa tài khoản!'), true); return; }
+        await refreshAccountsList(true);
+        setAccStatus(`✅ Đã xóa tài khoản @${uname}.`, false);
+      } catch (err) { setAccStatus('⚠ Lỗi: ' + (err.message || err), true); }
+    } else {
+      cachedAccounts = cachedAccounts.filter(x => x.username !== uname);
+      writeJSON(ACCOUNTS_KEY, cachedAccounts);
+      renderAccountsTable();
+    }
+  }
+
+  function ensureTeacherCards() {
+    const teacherPanel = $('v361TeacherPanel');
+    if (!teacherPanel) return;
+
+    // 1. Card Kết nối Google Sheets
+    if (!$('v46CloudTeacherCard')) {
+      const card = document.createElement('div');
+      card.id = 'v46CloudTeacherCard';
+      card.innerHTML = `
+        <h5>🌐 1. KẾT NỐI GOOGLE SHEETS (TÀI KHOẢN &amp; BẢNG XẾP HẠNG TRỰC TUYẾN)</h5>
+        <div>Dán đường dẫn <b>Web App URL</b> từ Google Apps Script vào đây để quản lý tài khoản học sinh và đồng bộ điểm sao xuyên suốt mọi máy tính / điện thoại. Link này sẽ <b>tự đóng gói vào exam-bank.json</b> khi Xuất kho đề!</div>
+        <input id="v46CloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(getCloudUrl())}">
+        <div class="v46-btn-row">
+          <button type="button" id="v46SaveUrlBtn" class="v46-btn-save">💾 Lưu &amp; Kiểm tra kết nối</button>
+          <button type="button" id="v46CopyScriptBtn" class="v46-btn-copy">📋 Sao chép mã Apps Script (Bản mới có Tài khoản)</button>
+          <button type="button" id="v46ClearUrlBtn" class="v46-btn-clear">Ngắt kết nối</button>
+        </div>
+        <div id="v46CloudStatus">${getCloudUrl() ? 'Đã lưu đường dẫn Google Sheets. Nhớ bấm "Xuất kho đề" để gửi cấu hình cho học sinh.' : 'Chưa kết nối Google Sheets.'}</div>
+      `;
+      teacherPanel.appendChild(card);
+
+      $('v46SaveUrlBtn').addEventListener('click', async () => {
+        const val = ($('v46CloudUrlInput').value || '').trim();
+        if (!val || !/^https:\/\/script\.google\.com\//i.test(val)) {
+          setCloudStatus('⚠ Đường dẫn chưa hợp lệ. Link phải bắt đầu bằng https://script.google.com/macros/s/...', true);
+          if (typeof showToast === 'function') showToast('Link Web App Google Apps Script chưa đúng định dạng!', 'warning');
+          return;
+        }
+        try { localStorage.setItem(URL_KEY, val); } catch (_) {}
+        setCloudStatus('Đang kiểm tra kết nối tới Google Sheets…', false);
+        const ok = await fetchCloudLeaderboard(false);
+        if (ok) {
+          refreshAccountsList(true);
+          if (typeof showToast === 'function') showToast('Kết nối thành công! Hãy bấm "Xuất kho đề" để lưu link vào exam-bank.json.', 'success');
+        }
+      });
+
+      $('v46CopyScriptBtn').addEventListener('click', () => {
+        copyTextHelper(APPS_SCRIPT_CODE, 'Đã sao chép mã Google Apps Script bản mới (có Quản lý Tài khoản)!');
+      });
+
+      $('v46ClearUrlBtn').addEventListener('click', () => {
+        try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch (_) {}
+        $('v46CloudUrlInput').value = '';
+        setCloudStatus('Đã ngắt kết nối Google Sheets.', false);
+        if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+      });
+    }
+
+    // 2. Card Quản lý & Cấp tài khoản học sinh
+    if (!$('v48AccountManagerCard')) {
+      const accCard = document.createElement('div');
+      accCard.id = 'v48AccountManagerCard';
+      accCard.innerHTML = `
+        <h5>👤 2. QUẢN LÝ &amp; CẤP TÀI KHOẢN HỌC SINH</h5>
+        <div class="text-slate-600 mb-2">Giáo viên tạo tài khoản tại đây và gửi Tên đăng nhập + Mật khẩu cho học sinh. Học sinh đăng nhập ở bất kỳ máy nào đều giữ nguyên điểm số, bảng vàng và số sao!</div>
+
+        <div class="flex flex-wrap items-center gap-2 mb-3 p-2.5 rounded-xl bg-white/80 border border-indigo-200">
+          <label class="text-xs font-extrabold text-indigo-900">🔑 Mã PIN Giáo viên:</label>
+          <input id="v48AdminPinInput" type="password" value="${esc(getAdminPin())}" class="v48-inp" style="width:130px" placeholder="123456">
+          <button type="button" id="v48RefreshAccBtn" class="v48-btn-soft">↻ Tải danh sách TK</button>
+          <button type="button" id="v48CopyAllAccBtn" class="v48-btn-soft">📋 Chép toàn bộ DS gửi Zalo</button>
+          <span class="text-[11px] text-slate-500">(Mặc định: <b>123456</b>, sửa trong mã Apps Script)</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-2">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 mb-0.5">Họ và tên học sinh *</label>
+            <input id="v48NewFullName" type="text" class="v48-inp" placeholder="VD: Nguyễn Minh Anh">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 mb-0.5">Lớp / Khối</label>
+            <input id="v48NewClass" type="text" class="v48-inp" placeholder="VD: 6A1">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 mb-0.5">Tên đăng nhập (không dấu) *</label>
+            <input id="v48NewUsername" type="text" class="v48-inp" placeholder="VD: minhanh6a1">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 mb-0.5">Mật khẩu *</label>
+            <div class="flex gap-1">
+              <input id="v48NewPassword" type="text" class="v48-inp" placeholder="VD: 123456">
+              <button type="button" id="v48GenPassBtn" class="v48-btn-soft" style="padding:0 9px;min-height:34px" title="Tạo mật khẩu ngẫu nhiên 6 số">🎲</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="v46-btn-row mb-2">
+          <button type="button" id="v48SaveAccBtn" class="v48-btn-primary">➕ Cấp / Lưu tài khoản</button>
+          <input id="v48AccSearchInput" type="search" class="v48-inp" style="max-width:230px" placeholder="🔍 Tìm tên hoặc lớp...">
+        </div>
+
+        <details class="mt-2 mb-2 bg-white/80 border border-indigo-200 rounded-xl p-2.5">
+          <summary class="cursor-pointer font-extrabold text-indigo-800 text-xs">📥 Cấp nhanh nhiều tài khoản cùng lúc (dán từ Excel / danh sách lớp)</summary>
+          <div class="mt-2 space-y-2">
+            <div class="text-[11px] text-slate-600">Mỗi dòng 1 học sinh theo mẫu: <code>Họ và tên, Lớp, Tên đăng nhập, Mật khẩu</code> (nếu chỉ gõ <code>Họ và tên, Lớp</code> hệ thống tự tạo tên đăng nhập &amp; mật khẩu 6 số).</div>
+            <textarea id="v48BulkTextarea" rows="4" class="v48-inp font-mono" placeholder="Nguyễn Minh Anh, 6A1, minhanh6a1, 123456&#10;Trần Gia Bảo, 6A1, giabao6a1, 234567"></textarea>
+            <button type="button" id="v48BulkSubmitBtn" class="v48-btn-primary">⚡ Cấp hàng loạt tài khoản</button>
+          </div>
+        </details>
+
+        <div id="v48AccStatus"></div>
+        <div id="v48AccountsTableWrap"></div>
+      `;
+      teacherPanel.appendChild(accCard);
+
+      // Tự gợi ý tên đăng nhập khi gõ Họ tên + Lớp
+      const autoSuggestUser = () => {
+        const uInp = $('v48NewUsername');
+        if (!uInp || uInp.dataset.manual === '1') return;
+        const fn = ($('v48NewFullName')?.value || '').trim();
+        const cl = ($('v48NewClass')?.value || '').trim();
+        const parts = fn.split(/\s+/).filter(Boolean);
+        const shortName = parts.length >= 2 ? parts.slice(-2).join('') : fn;
+        uInp.value = stripVN(shortName + cl).slice(0, 22);
+      };
+      $('v48NewFullName')?.addEventListener('input', autoSuggestUser);
+      $('v48NewClass')?.addEventListener('input', autoSuggestUser);
+      $('v48NewUsername')?.addEventListener('input', e => { e.target.dataset.manual = e.target.value.trim() ? '1' : ''; });
+
+      $('v48GenPassBtn')?.addEventListener('click', () => {
+        const p = String(Math.floor(100000 + Math.random() * 900000));
+        if ($('v48NewPassword')) $('v48NewPassword').value = p;
+      });
+
+      $('v48SaveAccBtn')?.addEventListener('click', async () => {
+        const fullName = ($('v48NewFullName')?.value || '').trim();
+        const className = ($('v48NewClass')?.value || '').trim();
+        const username = stripVN($('v48NewUsername')?.value || '');
+        const password = ($('v48NewPassword')?.value || '').trim();
+        if (!fullName || !username || !password) {
+          setAccStatus('⚠ Vui lòng nhập đầy đủ Họ và tên, Tên đăng nhập và Mật khẩu!', true);
+          return;
+        }
+        const ok = await teacherUpsertAccount({ username, password, fullName, className, status: 'active' });
+        if (ok) {
+          $('v48NewFullName').value = '';
+          $('v48NewUsername').value = '';
+          $('v48NewUsername').dataset.manual = '';
+          $('v48NewPassword').value = '';
+        }
+      });
+
+      $('v48BulkSubmitBtn')?.addEventListener('click', async () => {
+        const raw = ($('v48BulkTextarea')?.value || '').trim();
+        if (!raw) { setAccStatus('⚠ Hãy dán danh sách học sinh trước khi bấm cấp hàng loạt!', true); return; }
+        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const batch = [];
+        lines.forEach(line => {
+          const cols = line.split(/[,;\t|]+/).map(c => c.trim());
+          const fullName = cols[0] || '';
+          if (!fullName) return;
+          const className = cols[1] || '';
+          const parts = fullName.split(/\s+/).filter(Boolean);
+          const autoU = stripVN((parts.length >= 2 ? parts.slice(-2).join('') : fullName) + className).slice(0, 22);
+          const username = stripVN(cols[2] || autoU);
+          const password = cols[3] || String(Math.floor(100000 + Math.random() * 900000));
+          if (username) batch.push({ fullName, className, username, password, status: 'active' });
+        });
+        if (!batch.length) { setAccStatus('⚠ Không đọc được dòng học sinh nào hợp lệ!', true); return; }
+
+        const url = getCloudUrl();
+        const pin = ($('v48AdminPinInput')?.value || getAdminPin()).trim();
+        try { localStorage.setItem(ADMIN_PIN_KEY, pin); } catch (_) {}
+
+        if (url) {
+          setAccStatus(`Đang gửi ${batch.length} tài khoản lên Google Sheets…`, false);
+          try {
+            const resp = await postGas({ action: 'bulkAddAccounts', adminPin: pin, accounts: batch });
+            if (!resp || !resp.ok) { setAccStatus('⚠ ' + ((resp && resp.error) || 'Lỗi cấp hàng loạt!'), true); return; }
+            $('v48BulkTextarea').value = '';
+            await refreshAccountsList(true);
+            setAccStatus(`✅ Đã cấp hàng loạt xong: thêm mới ${resp.added || 0}, cập nhật ${resp.updated || 0} tài khoản!`, false);
+            if (typeof showToast === 'function') showToast(`Đã cấp xong ${batch.length} tài khoản học sinh!`, 'success');
+          } catch (err) { setAccStatus('⚠ Lỗi gửi hàng loạt: ' + (err.message || err), true); }
+        } else {
+          batch.forEach(acc => {
+            const idx = cachedAccounts.findIndex(x => x.username === acc.username);
+            if (idx >= 0) cachedAccounts[idx] = { ...cachedAccounts[idx], ...acc };
+            else cachedAccounts.unshift({ ...acc, createdAt: new Date().toISOString(), attempts: 0, stars: 0 });
+          });
+          writeJSON(ACCOUNTS_KEY, cachedAccounts);
+          $('v48BulkTextarea').value = '';
+          renderAccountsTable();
+          setAccStatus(`✅ Đã thêm ${batch.length} tài khoản (cục bộ).`, false);
+        }
+      });
+
+      $('v48RefreshAccBtn')?.addEventListener('click', () => refreshAccountsList(false));
+      $('v48AccSearchInput')?.addEventListener('input', renderAccountsTable);
+      $('v48CopyAllAccBtn')?.addEventListener('click', () => {
+        if (!cachedAccounts.length) { if (typeof showToast === 'function') showToast('Chưa có tài khoản nào để sao chép!', 'warning'); return; }
+        const baseUrl = window.location.origin + window.location.pathname;
+        const stuLink = baseUrl.startsWith('http') ? (baseUrl + '?role=student') : 'Link phần mềm ôn thi';
+        const text = `📋 DANH SÁCH TÀI KHOẢN ÔN THI TRẮC NGHIỆM\n🔗 Link vào thi: ${stuLink}\n\n` +
+          cachedAccounts.map((a, i) => `${i + 1}. ${a.fullName}${a.className ? ' (' + a.className + ')' : ''} | Tên ĐN: ${a.username} | MK: ${a.password}`).join('\n');
+        copyTextHelper(text, `Đã sao chép danh sách ${cachedAccounts.length} tài khoản để dán gửi Zalo!`);
+      });
+
+      renderAccountsTable();
+      if (getCloudUrl()) refreshAccountsList(true);
+    }
+  }
+
+  function bootV46() {
+    ensureTeacherCards();
+    if (getCloudUrl()) {
+      fetchCloudLeaderboard(true);
+      // Nếu học sinh đã đăng nhập sẵn từ phiên trước -> âm thầm đồng bộ lại điểm sao & nhân vật
+      if (document.body.classList.contains('v22-student-mode')) {
+        setTimeout(() => syncCurrentSession(true), 600);
+      }
+    }
+
     const mo = new MutationObserver(() => {
-      if ($('v361TeacherPanel') && !$('v46CloudTeacherCard')) {
-        ensureTeacherCloudCard();
-        mo.disconnect();
+      if ($('v361TeacherPanel') && (!$('v46CloudTeacherCard') || !$('v48AccountManagerCard'))) {
+        ensureTeacherCards();
       }
     });
     mo.observe(document.body, { childList: true, subtree: true });
@@ -8412,6 +9192,12 @@ function doPost(e) {
       const inp = $('v46CloudUrlInput');
       if (inp) inp.value = getCloudUrl();
       fetchCloudLeaderboard(true);
+      if (document.body.classList.contains('v22-student-mode')) syncCurrentSession(true);
+    });
+
+    window.addEventListener('thithu:accounts-updated', () => {
+      cachedAccounts = readJSON(ACCOUNTS_KEY, []);
+      renderAccountsTable();
     });
 
     // Tự động làm mới bảng xếp hạng mỗi 60 giây khi đang ở Góc học tập
