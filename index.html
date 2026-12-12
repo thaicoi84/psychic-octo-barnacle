@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="5.1-k12-mobile-audio-header-account">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="5.2-k12-gemini-tts-vercel">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7493,10 +7493,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <div>
         <label class="block text-xs font-extrabold text-slate-700 mb-1">Công nghệ giọng đọc:</label>
         <select id="v45CompEngineSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
-          <option value="ai">✨ Giọng AI truyền cảm (Khuyên dùng)</option>
+          <option value="gemini">✨ Giọng Gemini AI (Tự nhiên như Dola)</option>
+          <option value="google">🌐 Giọng trực tuyến miễn phí (Dự phòng)</option>
           <option value="device">🎙️ Giọng đọc có sẵn trên máy</option>
         </select>
       </div>
+    </div>
+
+    <div id="v52GeminiVoiceWrap" class="mt-2">
+      <label class="block text-xs font-extrabold text-slate-700 mb-1">Chất giọng Gemini AI:</label>
+      <select id="v52GeminiVoiceSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-bold text-slate-800 bg-white outline-none focus:border-sky-500">
+        <option value="auto">🎯 Tự động khớp theo phong cách (Khuyên dùng)</option>
+        <option value="Leda">🌟 Leda — Trẻ trung, nhí nhảnh (Rất giống Dola)</option>
+        <option value="Aoede">💖 Aoede — Nữ dịu dàng, ấm áp, truyền cảm</option>
+        <option value="Kore">🎓 Kore — Nữ rõ ràng, chững chạc</option>
+        <option value="Puck">🚀 Puck — Nam tươi vui, năng động</option>
+        <option value="Zephyr">✨ Zephyr — Sáng, giàu năng lượng</option>
+      </select>
     </div>
 
     <div id="v45DeviceVoiceWrap" class="hidden mt-2">
@@ -7868,10 +7881,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function getCompConfig() {
     const saved = readJSON(COMP_KEY, null);
     if (saved) {
-      if (saved.charId === 'custom' && saved.customImage) return saved;
-      if (CHARACTERS.some(c => c.id === saved.charId)) return saved;
+      // Tự động nâng cấp cấu hình bản cũ ('ai') lên 'gemini'
+      const normalized = { ...saved, engine: (!saved.engine || saved.engine === 'ai') ? 'gemini' : saved.engine, geminiVoice: saved.geminiVoice || 'auto' };
+      if (normalized.charId === 'custom' && normalized.customImage) return normalized;
+      if (CHARACTERS.some(c => c.id === normalized.charId)) return normalized;
     }
-    return { charId: 'fox', name: 'Milo', voice: 'warm', engine: 'ai', rate: 1.02 };
+    return { charId: 'fox', name: 'Milo', voice: 'cheerful', engine: 'gemini', geminiVoice: 'auto', rate: 1.02 };
   }
   function saveCompConfig(cfg) { writeJSON(COMP_KEY, cfg); }
   function isVoiceOn() { return localStorage.getItem(VOICE_ON_KEY) !== '0'; }
@@ -8111,6 +8126,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function stopAllSpeech() {
     speakQueueId++;
     clearTimeout(speechWatchdog);
+    if (typeof geminiFetchController !== 'undefined' && geminiFetchController) {
+      try { geminiFetchController.abort(); } catch (_) {}
+      geminiFetchController = null;
+    }
     const audio = $('v51TtsAudio') || activeAudioEl;
     if (audio) {
       try {
@@ -8215,6 +8234,199 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
   }
 
+  // ==================== V5.2: GEMINI AI TTS QUA VERCEL (/api/tts) + BỘ ĐỆM ÂM THANH ====================
+  const GEMINI_TTS_ENDPOINT = '/api/tts';
+  const geminiAudioCache = new Map();
+  let geminiHealthState = null; // null = chưa kiểm tra, { available, configured, model }
+  let geminiFetchController = null;
+
+  async function checkGeminiTtsHealth(force) {
+    if (geminiHealthState && !force) return geminiHealthState;
+    if (location.protocol === 'file:') {
+      geminiHealthState = { available: false, configured: false, reason: 'file-protocol' };
+      return geminiHealthState;
+    }
+    try {
+      const res = await fetch(GEMINI_TTS_ENDPOINT + '?health=1', { method: 'GET', cache: 'no-store' });
+      if (!res.ok) {
+        geminiHealthState = { available: false, configured: false, reason: 'http-' + res.status };
+        return geminiHealthState;
+      }
+      const data = await res.json();
+      geminiHealthState = { available: true, configured: !!data.configured, model: data.model || '' };
+      return geminiHealthState;
+    } catch (_) {
+      geminiHealthState = { available: false, configured: false, reason: 'network' };
+      return geminiHealthState;
+    }
+  }
+  window.v52CheckGeminiTtsHealth = checkGeminiTtsHealth;
+
+  // Mở khóa thẻ <audio> ngay trong lượt chạm đồng bộ trước khi gọi fetch('/api/tts') bất đồng bộ (bắt buộc cho iOS Safari)
+  function primeAudioForAsyncPlay() {
+    const audio = getSharedTtsAudio();
+    if (!audio) return;
+    try {
+      audio.muted = true;
+      audio.src = SILENT_WAV_DATA;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (audio.src === SILENT_WAV_DATA) {
+            audio.pause();
+            audio.muted = false;
+          }
+          mobileAudioUnlocked = true;
+        }).catch(() => {
+          audio.muted = false;
+        });
+      } else {
+        audio.pause();
+        audio.muted = false;
+        mobileAudioUnlocked = true;
+      }
+    } catch (_) {
+      try { audio.muted = false; } catch (__) {}
+    }
+  }
+
+  function cacheGeminiBlobUrl(cacheKey, blobUrl) {
+    if (geminiAudioCache.size >= 40) {
+      const oldestKey = geminiAudioCache.keys().next().value;
+      const oldUrl = geminiAudioCache.get(oldestKey);
+      geminiAudioCache.delete(oldestKey);
+      try { URL.revokeObjectURL(oldUrl); } catch (_) {}
+    }
+    geminiAudioCache.set(cacheKey, blobUrl);
+  }
+
+  function setVoiceLoadingState(isLoading) {
+    const testBtn = $('v45TestVoiceBtn');
+    if (testBtn && testBtn.dataset.loading === '1' && !isLoading) {
+      testBtn.dataset.loading = '0';
+      testBtn.disabled = false;
+      testBtn.textContent = '🔊 Nghe thử';
+    }
+  }
+
+  async function speakWithGeminiTts(normalized, cfg, myId, onFallback, onAutoplayBlocked) {
+    const style = ['warm', 'cheerful', 'energetic'].includes(cfg.voice) ? cfg.voice : 'cheerful';
+    const voiceName = (cfg.geminiVoice && cfg.geminiVoice !== 'auto') ? cfg.geminiVoice : '';
+    const rate = computeEffectiveRate(cfg);
+    const cacheKey = `${style}|${voiceName}|${normalized}`;
+
+    const playBlobUrl = (blobUrl) => {
+      if (myId !== speakQueueId) return;
+      const audio = getSharedTtsAudio();
+      audio.onplaying = null;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.muted = false;
+      audio.volume = 1.0;
+      audio.src = blobUrl;
+      audio.playbackRate = Math.max(0.90, Math.min(1.16, rate));
+      try {
+        audio.preservesPitch = true;
+        audio.mozPreservesPitch = true;
+        audio.webkitPreservesPitch = true;
+      } catch (_) {}
+
+      audio.onplaying = () => {
+        mobileAudioUnlocked = true;
+        showTapToHearPrompt(false);
+        setVoiceLoadingState(false);
+        if (myId === speakQueueId) setCompanionSpeaking(true);
+      };
+      audio.onended = () => {
+        setVoiceLoadingState(false);
+        if (myId === speakQueueId) setCompanionSpeaking(false);
+      };
+      audio.onerror = () => {
+        setVoiceLoadingState(false);
+        if (myId === speakQueueId) onFallback();
+      };
+
+      activeAudioEl = audio;
+      try { audio.load(); } catch (_) {}
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(err => {
+          setVoiceLoadingState(false);
+          if (myId !== speakQueueId) return;
+          const isAutoplayErr = err && (err.name === 'NotAllowedError' || /notallowed|user didn't interact|gesture/i.test(String(err.message || err)));
+          if (isAutoplayErr && onAutoplayBlocked) onAutoplayBlocked();
+          else onFallback();
+        });
+      }
+    };
+
+    // 1. Nếu câu này đã đọc trước đó -> phát tức thì từ bộ đệm, không tốn lượt API
+    if (geminiAudioCache.has(cacheKey)) {
+      playBlobUrl(geminiAudioCache.get(cacheKey));
+      return;
+    }
+
+    // 2. Nếu mở file HTML trực tiếp hoặc đã biết chưa cấu hình Key -> chuyển dự phòng ngay không chờ đợi
+    if (location.protocol === 'file:' || (geminiHealthState && (!geminiHealthState.available || !geminiHealthState.configured))) {
+      setVoiceLoadingState(false);
+      onFallback();
+      return;
+    }
+
+    // 3. Gọi Vercel API /api/tts tạo giọng Gemini AI truyền cảm
+    try {
+      if (geminiFetchController) {
+        try { geminiFetchController.abort(); } catch (_) {}
+      }
+      geminiFetchController = new AbortController();
+      const timeoutId = setTimeout(() => {
+        try { geminiFetchController.abort(); } catch (_) {}
+      }, 15000);
+
+      const res = await fetch(GEMINI_TTS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: normalized, style, voiceName }),
+        signal: geminiFetchController.signal
+      });
+      clearTimeout(timeoutId);
+
+      if (myId !== speakQueueId) return;
+
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 503) {
+          geminiHealthState = { available: res.status !== 404, configured: false, reason: 'http-' + res.status };
+        }
+        setVoiceLoadingState(false);
+        onFallback();
+        return;
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('audio')) {
+        setVoiceLoadingState(false);
+        onFallback();
+        return;
+      }
+
+      const blob = await res.blob();
+      if (myId !== speakQueueId) return;
+      if (!blob || blob.size < 100) {
+        setVoiceLoadingState(false);
+        onFallback();
+        return;
+      }
+
+      geminiHealthState = { available: true, configured: true };
+      const blobUrl = URL.createObjectURL(blob);
+      cacheGeminiBlobUrl(cacheKey, blobUrl);
+      playBlobUrl(blobUrl);
+    } catch (_) {
+      setVoiceLoadingState(false);
+      if (myId === speakQueueId) onFallback();
+    }
+  }
+
   function playGoogleNeuralChunk(text, rate, myId, onDone, onFail, onAutoplayBlocked) {
     const urls = [
       `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encodeURIComponent(text)}`,
@@ -8287,21 +8499,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     attempt();
   }
 
-  function speakVietnamese(text, overrideCfg) {
-    if (!isVoiceOn()) return;
-    stopAllSpeech();
-    const myId = speakQueueId;
-    const normalized = normalizeVietnameseSpeech(text);
-    if (!normalized) return;
-
-    const cfg = overrideCfg || getCompConfig();
-    const engine = cfg.engine || 'ai';
-
-    if (engine === 'device') {
-      speakWithWebSpeech(normalized, cfg, myId);
-      return;
-    }
-
+  function speakWithFallbackChain(normalized, cfg, myId, rawText) {
     // 1. Ưu tiên giọng Azure Neural Online tích hợp sẵn trên Microsoft Edge
     const neuralSys = findNeuralSystemVoice(cfg.voice);
     if (neuralSys) {
@@ -8309,7 +8507,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       return;
     }
 
-    // 2. Phát giọng AI Neural Google qua thẻ <audio playsinline> cố định (tương thích iPhone & Android)
+    // 2. Phát giọng Google trực tuyến qua <audio playsinline>, nếu lỗi chuyển sang giọng thiết bị
     const chunks = splitExpressiveChunks(normalized);
     const rate = computeEffectiveRate(cfg);
     let idx = 0;
@@ -8332,15 +8530,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         },
         () => {
           if (myId !== speakQueueId) return;
-          // Mạng bị chặn / mất mạng -> tự chuyển sang giọng thiết bị
           const rest = [item.text, ...chunks.slice(idx).map(c => c.text)].join(' ');
           speakWithWebSpeech(rest, cfg, myId);
         },
         () => {
-          // Điện thoại chặn tự phát trước cú chạm đầu tiên -> hiện nút chạm nghe và tự đọc ở cú chạm tới
           if (myId !== speakQueueId) return;
           setCompanionSpeaking(false);
-          pendingMobileSpeech = { text, cfg };
+          pendingMobileSpeech = { text: rawText, cfg };
           showTapToHearPrompt(true);
         }
       );
@@ -8348,8 +8544,45 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     playNext();
   }
 
+  function speakVietnamese(text, overrideCfg) {
+    if (!isVoiceOn()) return;
+    stopAllSpeech();
+    const myId = speakQueueId;
+    const normalized = normalizeVietnameseSpeech(text);
+    if (!normalized) return;
+
+    const cfg = overrideCfg || getCompConfig();
+    const engine = (!cfg.engine || cfg.engine === 'ai') ? 'gemini' : cfg.engine;
+
+    if (engine === 'device') {
+      setVoiceLoadingState(false);
+      speakWithWebSpeech(normalized, cfg, myId);
+      return;
+    }
+
+    if (engine === 'google') {
+      setVoiceLoadingState(false);
+      speakWithFallbackChain(normalized, cfg, myId, text);
+      return;
+    }
+
+    // Chế độ mặc định: Giọng Gemini AI qua Vercel (/api/tts), tự động dự phòng nếu chưa gắn Key hoặc hết lượt
+    speakWithGeminiTts(
+      normalized,
+      cfg,
+      myId,
+      () => speakWithFallbackChain(normalized, cfg, myId, text),
+      () => {
+        if (myId !== speakQueueId) return;
+        setCompanionSpeaking(false);
+        pendingMobileSpeech = { text, cfg };
+        showTapToHearPrompt(true);
+      }
+    );
+  }
+
   let bubbleHideTimer = null;
-  function companionSay(message, shouldSpeak = true, durationMs = 8500) {
+  function companionSay(message, shouldSpeak = true, durationMs = 9500) {
     const bubble = $('v45CompanionBubble');
     const nameEl = $('v45BubbleName');
     const msgEl = $('v45BubbleMsg');
@@ -8840,6 +9073,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const grid = $('v45CharGrid');
     const nameInp = $('v45CompNameInput');
     const engineSel = $('v45CompEngineSelect');
+    const geminiWrap = $('v52GeminiVoiceWrap');
+    const geminiSel = $('v52GeminiVoiceSelect');
     const voiceSel = $('v45CompVoiceSelect');
     const rateSel = $('v45CompRateSelect');
     const devWrap = $('v45DeviceVoiceWrap');
@@ -8865,8 +9100,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       : (cfg.voice || 'warm');
 
     if (nameInp) nameInp.value = cfg.name || 'Milo';
-    if (engineSel) engineSel.value = cfg.engine || 'ai';
-    if (voiceSel) voiceSel.value = ['warm', 'cheerful', 'energetic'].includes(mappedVoice) ? mappedVoice : 'warm';
+    if (engineSel) {
+      const eng = (!cfg.engine || cfg.engine === 'ai') ? 'gemini' : cfg.engine;
+      engineSel.value = ['gemini', 'google', 'device'].includes(eng) ? eng : 'gemini';
+    }
+    if (geminiSel) geminiSel.value = cfg.geminiVoice || 'auto';
+    if (voiceSel) voiceSel.value = ['warm', 'cheerful', 'energetic'].includes(mappedVoice) ? mappedVoice : 'cheerful';
     if (rateSel) {
       const r = Number(cfg.rate) || 1.02;
       rateSel.value = r <= 0.97 ? '0.94' : r >= 1.07 ? '1.10' : '1.02';
@@ -8875,18 +9114,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     populateDeviceVoicesSelect(cfg.deviceVoiceName || '');
 
     const syncEngineUI = () => {
-      const isDev = engineSel && engineSel.value === 'device';
-      if (devWrap) devWrap.classList.toggle('hidden', !isDev);
-      if (hintEl) {
-        const hasEdgeNeural = !!findNeuralSystemVoice(voiceSel ? voiceSel.value : 'warm');
-        hintEl.textContent = isDev
-          ? '🎙️ Đang chọn đọc bằng giọng cài sẵn trên trình duyệt / điện thoại.'
-          : (hasEdgeNeural
-            ? '✨ Phát hiện giọng Neural tự nhiên chuẩn Microsoft Online trên trình duyệt này!'
-            : '✨ Đang bật giọng AI truyền cảm trực tuyến (tự động chuyển dự phòng nếu mất mạng).');
+      const eng = engineSel ? engineSel.value : 'gemini';
+      if (devWrap) devWrap.classList.toggle('hidden', eng !== 'device');
+      if (geminiWrap) geminiWrap.classList.toggle('hidden', eng !== 'gemini');
+      if (!hintEl) return;
+
+      if (eng === 'device') {
+        hintEl.className = 'mt-2 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5';
+        hintEl.textContent = '🎙️ Đang chọn đọc bằng giọng cài sẵn trên trình duyệt / điện thoại (hoạt động cả khi không có mạng).';
+        return;
+      }
+      if (eng === 'google') {
+        hintEl.className = 'mt-2 text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5';
+        hintEl.textContent = '🌐 Giọng trực tuyến miễn phí không cần API Key (tự chuyển về giọng máy nếu mất mạng).';
+        return;
+      }
+      // Chế độ Gemini AI TTS
+      if (geminiHealthState && geminiHealthState.available && geminiHealthState.configured) {
+        hintEl.className = 'mt-2 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5';
+        hintEl.textContent = '✅ Đã kết nối Gemini AI TTS trên Vercel! Giọng đọc truyền cảm, tự nhiên như Dola.';
+      } else if (geminiHealthState && geminiHealthState.available && !geminiHealthState.configured) {
+        hintEl.className = 'mt-2 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5';
+        hintEl.textContent = '⚠️ Chưa cài GEMINI_API_KEY trên Vercel — hệ thống đang tạm đọc bằng giọng dự phòng.';
+      } else if (geminiHealthState && !geminiHealthState.available) {
+        hintEl.className = 'mt-2 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5';
+        hintEl.textContent = 'ℹ️ Chưa thấy file api/tts.js trên Vercel — hệ thống đang tạm đọc bằng giọng dự phòng.';
+      } else {
+        hintEl.className = 'mt-2 text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5';
+        hintEl.textContent = '✨ Đang kiểm tra kết nối Gemini AI TTS trên Vercel...';
       }
     };
     syncEngineUI();
+    checkGeminiTtsHealth(true).then(() => syncEngineUI());
     if (engineSel) engineSel.onchange = syncEngineUI;
     if (voiceSel) voiceSel.onchange = syncEngineUI;
 
@@ -8970,8 +9229,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const collectDraftConfig = () => ({
       charId: tempCharId,
       name: (nameInp.value || 'Milo').trim(),
-      voice: voiceSel ? voiceSel.value : 'warm',
-      engine: engineSel ? engineSel.value : 'ai',
+      voice: voiceSel ? voiceSel.value : 'cheerful',
+      engine: engineSel ? engineSel.value : 'gemini',
+      geminiVoice: geminiSel ? geminiSel.value : 'auto',
       deviceVoiceName: devSel ? devSel.value : '',
       rate: Number(rateSel ? rateSel.value : 1.02),
       customImage: tempCustomImage || '',
@@ -8979,13 +9239,22 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     });
 
     $('v45TestVoiceBtn').onclick = () => {
+      primeAudioForAsyncPlay();
       unlockAllMobileAudio(true);
       const draft = collectDraftConfig();
       setVoiceOn(true);
+      const testBtn = $('v45TestVoiceBtn');
+      if (testBtn && draft.engine === 'gemini') {
+        testBtn.dataset.loading = '1';
+        testBtn.disabled = true;
+        testBtn.textContent = '⏳ Đang tạo giọng...';
+        setTimeout(() => setVoiceLoadingState(false), 12000);
+      }
       speakVietnamese(`Chào ${getStudentNameOrDefault()} nhé! Mình là ${draft.name}, người bạn đồng hành của em. Cố gắng lên, hôm nay chúng mình cùng đạt thật nhiều điểm 10 nào!`, draft);
     };
 
     $('v45SaveCompBtn').onclick = () => {
+      primeAudioForAsyncPlay();
       unlockAllMobileAudio(true);
       const newCfg = collectDraftConfig();
       saveCompConfig(newCfg);
@@ -9197,6 +9466,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     });
     $('v51ReplayBubbleBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      primeAudioForAsyncPlay();
       unlockAllMobileAudio(true);
       setVoiceOn(true);
       renderCompanionAvatar();
@@ -9205,6 +9475,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     });
     $('v51TapToHearBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      primeAudioForAsyncPlay();
       unlockAllMobileAudio(true);
       setVoiceOn(true);
       renderCompanionAvatar();
@@ -9215,6 +9486,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if (msg) speakVietnamese(msg, queued && queued.cfg);
     });
     $('v45CheerNowBtn')?.addEventListener('click', () => {
+      primeAudioForAsyncPlay();
       unlockAllMobileAudio(true);
       closeCompanionMenu();
       const stuName = getStudentNameOrDefault();
