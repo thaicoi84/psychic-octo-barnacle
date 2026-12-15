@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="5.2-k12-gemini-tts-vercel">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="5.3-k12-auto-publish-github-vercel">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -3690,7 +3690,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
   }
   async function libDelete(id) {
     const all = await dbAll(), e = all.find(x => x.id === id); if (!e || !confirm(`Xóa đề "${e.name}" khỏi kho? Không thể khôi phục.`)) return;
-    await dbDel(id); if (cur && cur.id === id) cur = null; libRefresh(); showToast('Đã xóa đề khỏi kho.', 'warning');
+    await dbDel(id); if (typeof window.v53MarkExamDeleted === 'function') window.v53MarkExamDeleted(e); if (cur && cur.id === id) cur = null; libRefresh(); showToast('Đã xóa đề khỏi kho.', 'warning');
   }
   async function libRefresh() {
     let all = []; try { all = (await dbAll()).sort((a, b) => b.t - a.t); } catch (e) { console.error(e); }
@@ -4970,6 +4970,7 @@ function openExam(e){
   setTimeout(()=>{const card=$('examSetsCard');if(card)card.scrollIntoView({behavior:'smooth',block:'start'})},80);
 }
 async function deleteExam(e){
+  if(typeof window.v53MarkExamDeleted==='function')window.v53MarkExamDeleted(e);
   const origin=document.querySelector('#libList button[data-del="'+e.id+'"]');
   if(origin){origin.click()}
   else if(confirm('Xóa đề "'+e.name+'" khỏi kho? Không thể khôi phục.')){await dbDel(e.id)}
@@ -5797,24 +5798,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 
 
-<!-- V3.6.1: Kho đề giáo viên phát hành qua file JSON tĩnh trên Netlify -->
+<!-- V5.3: Kho đề giáo viên phát hành tự động lên GitHub qua Vercel (/api/publish) + Tải thủ công dự phòng -->
 <style id="v361-shared-bank-styles">
-  #v361TeacherPanel,#v361StudentPanel{margin:10px 0;padding:12px 14px;border:1px solid #dbe5f2;border-radius:14px;background:#f8fafc;color:#334155;font-size:12px;line-height:1.55}
-  #v361TeacherPanel{background:#eff6ff;border-color:#bfdbfe}
+  #v361TeacherPanel,#v361StudentPanel{margin:10px 0;padding:13px 15px;border:1.5px solid #dbe5f2;border-radius:16px;background:#f8fafc;color:#334155;font-size:12px;line-height:1.55}
+  #v361TeacherPanel{background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border-color:#93c5fd}
   #v361StudentPanel{background:#ecfdf5;border-color:#a7f3d0}
-  #v361TeacherPanel h4,#v361StudentPanel h4{font-size:13px;font-weight:900;margin:0 0 5px;color:#172554}
-  #v361TeacherPanel button,#v361StudentPanel button{border:0;border-radius:10px;padding:10px 13px;font-size:12px;font-weight:850;cursor:pointer;min-height:40px}
+  #v361TeacherPanel h4,#v361StudentPanel h4{font-size:13px;font-weight:900;margin:0 0 6px;color:#172554;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #v361TeacherPanel button,#v361StudentPanel button{border:0;border-radius:11px;padding:10px 13px;font-size:12px;font-weight:850;cursor:pointer;min-height:40px;transition:transform .12s ease,opacity .15s ease,filter .15s ease}
+  #v361TeacherPanel button:active,#v361StudentPanel button:active{transform:scale(.98)}
+  #v361TeacherPanel button:disabled,#v361StudentPanel button:disabled{opacity:.65;cursor:wait}
+  .v53-btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+  #v53PublishBtn{background:linear-gradient(135deg,#4f46e5,#0284c7);color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.22)}
+  #v53PublishBtn:hover{filter:brightness(1.06)}
+  #v53PullToEditBtn{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd!important}
+  #v53PullToEditBtn:hover{background:#bae6fd}
   #v361ExportBtn{background:#166534;color:#fff}
+  #v361ExportBtn:hover{background:#15803d}
   #v361StudentRefresh{background:#0369a1;color:#fff}
   #v361StudentOpenList{background:#1d4ed8;color:#fff;margin-left:6px}
-  #v361TeacherStatus,#v361StudentStatus{margin-top:7px;color:#475569;font-size:11px;overflow-wrap:anywhere}
+  #v53PublishHealthBadge{margin-top:7px;padding:7px 10px;border-radius:10px;font-size:11px;font-weight:800;border:1px solid #cbd5e1;background:#fff;color:#334155}
+  #v53PublishHealthBadge.ok{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
+  #v53PublishHealthBadge.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+  .v53-merge-opt{display:flex;align-items:flex-start;gap:7px;margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.78);border:1px solid #bfdbfe;font-size:11px;font-weight:700;color:#1e3a8a;cursor:pointer}
+  .v53-merge-opt input{margin-top:2px;accent-color:#2563eb;width:15px;height:15px;flex:none}
+  #v361TeacherStatus,#v361StudentStatus{margin-top:8px;color:#334155;font-size:11.5px;font-weight:700;overflow-wrap:anywhere}
+  #v361TeacherStatus a{color:#2563eb;text-decoration:underline;font-weight:800}
   body.v22-student-mode #v361TeacherPanel{display:none!important}
   body:not(.v22-student-mode) #v361StudentPanel{display:none!important}
   body.v22-student-mode #v30Library{display:block!important;visibility:visible!important}
   body.v22-student-mode #v30Body{display:block!important}
   body.v22-student-mode #v30TransferActions{display:none!important}
   body.v22-student-mode #v30Subject{display:block!important}
-  @media(max-width:640px){#v361StudentOpenList{margin:7px 0 0 0}#v361TeacherPanel button,#v361StudentPanel button{width:100%;margin:5px 0 0 0}}
+  @media(max-width:640px){#v361StudentOpenList{margin:7px 0 0 0}#v361TeacherPanel button,#v361StudentPanel button{width:100%;margin:0}}
 </style>
 <script id="v361-shared-bank-script">
 (function(){
@@ -5822,74 +5837,352 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(window.__v361SharedBankInstalled)return;
   window.__v361SharedBankInstalled=true;
   const DB_NAME='quizExamLib', STORE='exams', FORMAT='thithu-exam-bank', SOURCE='netlify-public-bank';
-  const SIG_KEY='thithu_shared_bank_signature_v2', MAP_KEY='thithu_exam_subjects_v1';
+  const SIG_KEY='thithu_shared_bank_signature_v2', MAP_KEY='thithu_exam_subjects_v1', GRADE_MAP_KEY='thithu_exam_grades_v1';
+  const DELETED_KEY='thithu_deleted_exam_ids_v1', ADMIN_PIN_KEY='thithu_teacher_admin_pin_v1';
+  const PUBLISH_ENDPOINT='/api/publish';
   const SUBJECTS=['Tiếng Anh 6','Toán 6','Toán 8','Công nghệ 6','Tin học 6','Khoa học tự nhiên 6','Ngữ văn 6','Lịch sử và Địa lí 6','Chưa phân loại'];
+
   const $=id=>document.getElementById(id);
+  const escHtml=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const notify=(m,t)=>typeof window.showToast==='function'?window.showToast(m,t||'success'):alert(m);
-  const setStatus=m=>{if($('v361TeacherStatus'))$('v361TeacherStatus').textContent=m;if($('v361StudentStatus'))$('v361StudentStatus').textContent=m;};
-  const subjectMap=()=>{try{return JSON.parse(localStorage.getItem(MAP_KEY)||'{}')||{};}catch(_){return{};}};
+  const setStatus=(m,isHtml)=>{
+    const t=$('v361TeacherStatus'), s=$('v361StudentStatus');
+    if(t){if(isHtml)t.innerHTML=m;else t.textContent=m;}
+    if(s&&!isHtml)s.textContent=m;
+  };
+  const readJson=(k,fb)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??fb;}catch(_){return fb;}};
+  const subjectMap=()=>readJson(MAP_KEY,{});
   const writeMap=m=>{try{localStorage.setItem(MAP_KEY,JSON.stringify(m));}catch(_){}};
+  const gradeMap=()=>readJson(GRADE_MAP_KEY,{});
+  const writeGradeMap=m=>{try{localStorage.setItem(GRADE_MAP_KEY,JSON.stringify(m));}catch(_){}};
+  const canonicalId=e=>{
+    if(!e)return '';
+    if(e.sharedOriginalId)return String(e.sharedOriginalId).trim();
+    return String(e.id||'').replace(/^shared_netlify_/,'').trim();
+  };
+  const getDeletedIds=()=>{const arr=readJson(DELETED_KEY,[]);return Array.isArray(arr)?arr:[];};
+  const setDeletedIds=arr=>{try{localStorage.setItem(DELETED_KEY,JSON.stringify(Array.from(new Set(arr)).slice(-200)));}catch(_){}};
+
+  window.v53MarkExamDeleted=function(exam){
+    const cid=canonicalId(exam);
+    if(!cid)return;
+    const list=getDeletedIds();
+    if(!list.includes(cid)){list.push(cid);setDeletedIds(list);}
+  };
+
   function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE,{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||new Error('Không mở được kho đề trên trình duyệt.'));});}
   async function allExams(){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly'),r=tx.objectStore(STORE).getAll();r.onsuccess=()=>resolve(Array.isArray(r.result)?r.result:[]);r.onerror=()=>reject(r.error);tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error);};});}
   async function replaceShared(exams){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite'),st=tx.objectStore(STORE),r=st.getAll();r.onsuccess=()=>{(r.result||[]).forEach(x=>{if(x&&x.sharedSource===SOURCE)st.delete(x.id);});exams.forEach(x=>st.put(x));};r.onerror=()=>{try{tx.abort();}catch(_){}};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error||new Error('Không ghi được kho đề vào trình duyệt.'));};tx.onabort=()=>{db.close();reject(tx.error||new Error('Cập nhật kho đề bị hủy.'));};});}
+
   function inferSubject(e){const n=String(e.name||'');const arr=[['Tiếng Anh 6',/ti[eế]ng\s*anh|english|anh\s*6/i],['Toán 6',/to[aá]n\s*6|math\s*6/i],['Toán 8',/to[aá]n\s*8|math\s*8/i],['Công nghệ 6',/c[oô]ng\s*ngh[eệ]|technology/i],['Tin học 6',/tin\s*h[oọ]c|informatics/i],['Khoa học tự nhiên 6',/khoa\s*h[oọ]c\s*t[uự]\s*nhi[eê]n|khtn/i],['Ngữ văn 6',/ng[uữ]\s*v[aă]n|v[aă]n\s*6/i],['Lịch sử và Địa lí 6',/l[iị]ch\s*s[uử]|[đd][iị]a\s*l[ií]/i]];const hit=arr.find(x=>x[1].test(n));return hit?hit[0]:'Chưa phân loại';}
   function downloadJson(pack){const blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='exam-bank.json';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+
+  // Gom toàn bộ đề trên thiết bị (ưu tiên bản giáo viên vừa nạp/sửa hơn bản tải về cùng ID; tự loại trùng)
+  async function collectPublishPack(includeRemoteMergeForDownload){
+    const all=await allExams();
+    const sMap=subjectMap();
+    const gMap=gradeMap();
+    const validAll=all.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length>0);
+
+    const ownExams=validAll.filter(e=>e.sharedSource!==SOURCE);
+    const sharedExams=validAll.filter(e=>e.sharedSource===SOURCE);
+
+    const byCid=new Map();
+    const normalizeExam=(e,i)=>{
+      const cid=canonicalId(e)||('teacher_exam_'+i);
+      const rawSub=sMap[e.id]||sMap[cid]||e.subject||'';
+      const subject=(typeof rawSub==='string'&&rawSub.trim())?rawSub.trim():inferSubject(e);
+      const rawGrade=gMap[e.id]||gMap[cid]||e.grade||'';
+      const cleaned={
+        ...e,
+        id:cid,
+        name:String(e.name||'Đề thi '+(i+1)),
+        t:Number(e.t)||Date.now(),
+        n:Number(e.n)||e.questions.length,
+        subject
+      };
+      if(typeof rawGrade==='string'&&rawGrade.trim())cleaned.grade=rawGrade.trim();
+      delete cleaned.sharedSource;
+      delete cleaned.sharedOriginalId;
+      return cleaned;
+    };
+
+    // Bản giáo viên tạo/chỉnh sửa cục bộ được ưu tiên trước
+    ownExams.forEach((e,i)=>{
+      const c=normalizeExam(e,i);
+      byCid.set(c.id,c);
+    });
+    // Các đề tải từ web mà giáo viên chưa sửa vẫn được giữ lại để không bị mất môn cũ
+    sharedExams.forEach((e,i)=>{
+      const c=normalizeExam(e,ownExams.length+i);
+      if(!byCid.has(c.id))byCid.set(c.id,c);
+    });
+
+    // Nếu là tải thủ công và người dùng bật gộp với kho đề trên web -> tự fetch /exam-bank.json gộp thêm các đề chưa có trong máy
+    let remoteLb='', remoteAcc=[];
+    if(includeRemoteMergeForDownload&&location.protocol!=='file:'){
+      try{
+        const u=new URL('/exam-bank.json',location.origin);u.searchParams.set('v',String(Date.now()));
+        const r=await fetch(u.toString(),{cache:'no-store'});
+        if(r.ok){
+          const rp=await r.json();
+          if(rp&&rp.format===FORMAT&&Array.isArray(rp.exams)){
+            const delSet=new Set(getDeletedIds());
+            rp.exams.forEach((re,i)=>{
+              if(!re||!Array.isArray(re.questions)||!re.questions.length)return;
+              const c=normalizeExam(re,1000+i);
+              if(!byCid.has(c.id)&&!delSet.has(c.id))byCid.set(c.id,c);
+            });
+            if(typeof rp.leaderboardUrl==='string')remoteLb=rp.leaderboardUrl.trim();
+            if(Array.isArray(rp.studentAccounts))remoteAcc=rp.studentAccounts;
+          }
+        }
+      }catch(_){}
+    }
+
+    const exams=Array.from(byCid.values());
+    const localLb=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();
+    let localAcc=[];try{localAcc=JSON.parse(localStorage.getItem('thithu_student_accounts_v1')||'[]')||[];}catch(_){}
+
+    const pack={
+      format:FORMAT,
+      version:2,
+      appName:'Phần mềm thi trắc nghiệm',
+      exportedAt:new Date().toISOString(),
+      examCount:exams.length,
+      leaderboardUrl:localLb||remoteLb,
+      studentAccounts:localAcc.length?localAcc:remoteAcc,
+      exams
+    };
+    return {pack, ownCount:ownExams.length, totalCount:exams.length};
+  }
+
+  let publishHealth=null;
+  async function checkPublishHealth(force){
+    if(publishHealth&&!force)return publishHealth;
+    const badge=$('v53PublishHealthBadge');
+    if(location.protocol==='file:'){
+      publishHealth={available:false,configured:false};
+      if(badge){badge.className='warn';badge.textContent='ℹ️ Đang mở file cục bộ — chỉ dùng được nút tải exam-bank.json thủ công.';}
+      return publishHealth;
+    }
+    try{
+      const res=await fetch(PUBLISH_ENDPOINT+'?health=1',{method:'GET',cache:'no-store'});
+      if(!res.ok){
+        publishHealth={available:false,configured:false};
+        if(badge){badge.className='warn';badge.textContent='ℹ️ Chưa thấy file api/publish.js trên GitHub — hãy thêm api/publish.js và GITHUB_TOKEN trên Vercel để bật nút đẩy tự động.';}
+        return publishHealth;
+      }
+      const data=await res.json();
+      publishHealth={available:true,configured:!!data.configured,repo:data.repo||'',branch:data.branch||'main',filePath:data.filePath||'exam-bank.json'};
+      if(badge){
+        if(publishHealth.configured){
+          badge.className='ok';
+          badge.textContent='✅ Đã kết nối đẩy tự động lên GitHub ('+publishHealth.repo+' · nhánh '+publishHealth.branch+') — sẵn sàng bấm là cập nhật ngay!';
+        }else{
+          badge.className='warn';
+          badge.textContent='⚠️ Đã có api/publish.js nhưng chưa cài biến GITHUB_TOKEN trên Vercel (Environment Variables).';
+        }
+      }
+      return publishHealth;
+    }catch(_){
+      publishHealth={available:false,configured:false};
+      if(badge){badge.className='warn';badge.textContent='ℹ️ Không kiểm tra được /api/publish — có thể dùng nút tải file thủ công bên cạnh.';}
+      return publishHealth;
+    }
+  }
+  window.v53CheckPublishHealth=checkPublishHealth;
+
+  async function publishToGithub(){
+    const btn=$('v53PublishBtn');
+    const mergeChk=$('v53MergeToggle');
+    const mergeWithRemote=mergeChk?mergeChk.checked:true;
+
+    if(typeof window.v49IsTeacherAuthed==='function'&&!window.v49IsTeacherAuthed()){
+      notify('Vui lòng đăng nhập quyền Giáo viên trước khi đẩy kho đề lên GitHub!','warning');
+      return;
+    }
+
+    const health=await checkPublishHealth(true);
+    if(!health.available){
+      notify('Chưa tìm thấy file api/publish.js trên Vercel. Hãy tải file api/publish.js lên GitHub trước!','warning');
+      return;
+    }
+    if(!health.configured){
+      notify('Chưa cài biến GITHUB_TOKEN trên Vercel. Hãy vào Settings → Environment Variables để thêm GITHUB_TOKEN rồi Redeploy!','warning');
+      return;
+    }
+
+    try{
+      const {pack, totalCount}=await collectPublishPack(false);
+      if(!totalCount&&!mergeWithRemote){
+        notify('Kho đề trên thiết bị đang trống! Hãy nạp đề hoặc kéo đề từ web về trước khi đẩy.','warning');
+        return;
+      }
+      if(!totalCount&&mergeWithRemote&&!getDeletedIds().length){
+        notify('Chưa có đề mới nào trên thiết bị này để đẩy lên GitHub. Hãy nạp đề Word/PDF hoặc chỉnh sửa đáp án trước.','warning');
+        return;
+      }
+
+      const teacherPass=(localStorage.getItem(ADMIN_PIN_KEY)||'009119').trim();
+      const payloadObj={
+        teacherPass,
+        mergeWithRemote,
+        deletedIds:getDeletedIds(),
+        pack
+      };
+
+      const bodyStr=JSON.stringify(payloadObj);
+      const byteLen=new TextEncoder().encode(bodyStr).length;
+      const sizeMB=(byteLen/(1024*1024));
+      if(byteLen>4.2*1024*1024){
+        const warnMsg='Dung lượng gói đề hiện tại là '+sizeMB.toFixed(2)+' MB (vượt mức giới hạn 4,5 MB mỗi lần gửi của Vercel miễn phí). Hãy nén bớt ảnh trong đề Word hoặc bấm nút “⬇ Tải file exam-bank.json” để tải thủ công lên GitHub.';
+        setStatus(warnMsg,false);
+        notify(warnMsg,'warning');
+        return;
+      }
+
+      const modeDesc=mergeWithRemote
+        ?'Chế độ GỘP THÔNG MINH: giữ nguyên các môn cũ trên web + thêm/cập nhật '+totalCount+' đề từ máy này.'
+        :'Chế độ THAY THẾ TOÀN BỘ: ghi đè kho đề trên web bằng đúng '+totalCount+' đề hiện có trên máy này.';
+      if(!confirm('Xác nhận đẩy tự động exam-bank.json lên GitHub ('+(health.repo||'kho đề thi')+')?\n\n'+modeDesc+'\nDung lượng gửi: '+Math.round(byteLen/1024)+' KB'))return;
+
+      if(btn){btn.disabled=true;btn.textContent='⏳ Đang đẩy lên GitHub…';}
+      setStatus('Đang gửi dữ liệu kho đề sang Vercel để cập nhật GitHub…',false);
+
+      const res=await fetch(PUBLISH_ENDPOINT,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:bodyStr
+      });
+      const data=await res.json().catch(()=>({ok:false,error:'Máy chủ trả về phản hồi không hợp lệ (HTTP '+res.status+').'}));
+
+      if(!res.ok||!data.ok){
+        const errMsg=(data&&data.error)?data.error:('Đẩy thất bại (HTTP '+res.status+').');
+        setStatus('❌ '+errMsg,false);
+        notify(errMsg,'error');
+        return;
+      }
+
+      // Xóa danh sách đánh dấu xóa sau khi đã đồng bộ thành công lên GitHub
+      setDeletedIds([]);
+
+      const parts=[];
+      if(data.addedCount)parts.push('thêm mới '+data.addedCount);
+      if(data.updatedCount)parts.push('cập nhật '+data.updatedCount);
+      if(data.keptRemoteCount)parts.push('giữ nguyên '+data.keptRemoteCount+' đề cũ');
+      const detailTxt=parts.length?' ('+parts.join(', ')+')':'';
+      const linkHtml=data.commitUrl?' · <a href="'+escHtml(data.commitUrl)+'" target="_blank" rel="noopener">Xem commit '+escHtml(data.commitSha||'')+'</a>':'';
+
+      const okHtml='✅ <b>Đẩy tự động thành công!</b> Kho đề trên GitHub hiện có <b>'+escHtml(data.examCount)+' đề</b>'+escHtml(detailTxt)+' · '+escHtml(data.sizeKB)+' KB'+linkHtml+'. Vercel đang tự triển khai lại — sau khoảng <b>30–60 giây</b>, học sinh bấm “Tải/Cập nhật đề” sẽ nhận ngay bản mới!';
+      setStatus(okHtml,true);
+      notify('Đã đẩy thành công '+data.examCount+' đề lên GitHub! Chờ ~30 giây để Vercel cập nhật cho học sinh.','success');
+    }catch(e){
+      console.error('V5.3 publish error:',e);
+      const errMsg='Lỗi kết nối khi đẩy lên GitHub: '+(e.message||e);
+      setStatus('❌ '+errMsg,false);
+      notify(errMsg,'error');
+    }finally{
+      if(btn){btn.disabled=false;btn.textContent='🚀 Đẩy tự động lên GitHub';}
+    }
+  }
+
   async function exportBank(){
     try{
-      const all=await allExams();
-      const own=all.filter(e=>e&&e.sharedSource!==SOURCE&&Array.isArray(e.questions)&&e.questions.length);
-      if(!own.length){notify('Chưa tìm thấy đề đã lưu trên trình duyệt này. Hãy nạp file Word/PDF, chờ bóc tách và kiểm tra mục Kho đề trước.','warning');return;}
-      const map=subjectMap();
-      const exams=own.map((e,i)=>({...e,id:String(e.id||'teacher_exam_'+i),name:String(e.name||'Đề thi '+(i+1)),t:Number(e.t)||Date.now(),n:Number(e.n)||e.questions.length,subject:SUBJECTS.includes(map[e.id])?map[e.id]:inferSubject(e)}));
-      const lbUrl=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();let accSnap=[];try{accSnap=JSON.parse(localStorage.getItem('thithu_student_accounts_v1')||'[]')||[];}catch(_){}const pack={format:FORMAT,version:2,appName:'Phần mềm thi trắc nghiệm',exportedAt:new Date().toISOString(),examCount:exams.length,leaderboardUrl:lbUrl,studentAccounts:accSnap,exams};
+      const mergeChk=$('v53MergeToggle');
+      const mergeWithRemote=mergeChk?mergeChk.checked:true;
+      const {pack}=await collectPublishPack(mergeWithRemote);
+      if(!pack.exams.length){notify('Chưa tìm thấy đề đã lưu trên trình duyệt này. Hãy nạp file Word/PDF, chờ bóc tách và kiểm tra mục Kho đề trước.','warning');return;}
       downloadJson(pack);
-      const msg='Đã tạo exam-bank.json gồm '+exams.length+' đề. Lưu file này vào đúng thư mục chứa index.html, thay file cũ, rồi tải LÊN TOÀN BỘ thư mục website Netlify.';
-      setStatus(msg);notify(msg,'success');
-    }catch(e){console.error(e);setStatus('Không xuất được: '+(e.message||e));notify('Không xuất được kho đề: '+(e.message||e),'error');}
+      const msg='Đã tải về exam-bank.json gồm '+pack.exams.length+' đề. Anh có thể tải đè file này lên kho GitHub (cùng cấp index.html) nếu muốn cập nhật thủ công.';
+      setStatus(msg,false);notify(msg,'success');
+    }catch(e){console.error(e);setStatus('Không xuất được: '+(e.message||e),false);notify('Không xuất được kho đề: '+(e.message||e),'error');}
   }
+
   function signature(p){return String(p.exportedAt||'')+'|'+String(p.examCount||(p.exams||[]).length)+'|'+(p.exams||[]).map(e=>String(e.id||'')).join(',');}
-  async function syncBank(silent){
-    const b=$('v361StudentRefresh');if(b){b.disabled=true;b.textContent='Đang tải đề…';}
-    setStatus('Đang kết nối kho đề giáo viên trên website…');
+
+  async function syncBank(silent,force){
+    const b=$('v361StudentRefresh'), tb=$('v53PullToEditBtn');
+    if(b){b.disabled=true;b.textContent='Đang tải đề…';}
+    if(tb&&!silent){tb.disabled=true;tb.textContent='⏳ Đang kéo đề…';}
+    setStatus('Đang kết nối kho đề giáo viên trên website…',false);
     try{
       const u=new URL('/exam-bank.json',location.origin);u.searchParams.set('v',String(Date.now()));
       const res=await fetch(u.toString(),{cache:'no-store'});
-      if(res.status===404){const m='Website chưa có file exam-bank.json tại thư mục gốc. Giáo viên cần đưa file JSON vào cùng thư mục với index.html và triển khai lại cả thư mục lên Netlify.';setStatus(m);if(!silent)notify(m,'warning');return;}
-      if(!res.ok)throw new Error('Netlify trả về HTTP '+res.status+'.');
+      if(res.status===404){const m='Website chưa có file exam-bank.json tại thư mục gốc. Giáo viên hãy nạp đề rồi bấm “🚀 Đẩy tự động lên GitHub”.';setStatus(m,false);if(!silent)notify(m,'warning');return;}
+      if(!res.ok)throw new Error('Máy chủ trả về HTTP '+res.status+'.');
       const pack=await res.json();
-      if(!pack||pack.format!==FORMAT||!Array.isArray(pack.exams))throw new Error('File exam-bank.json sai định dạng. Hãy dùng file được xuất từ nút “Xuất kho đề cho học sinh”.');
-      if(typeof pack.leaderboardUrl==='string'&&pack.leaderboardUrl.trim().startsWith('http')){try{localStorage.setItem('thithu_cloud_leaderboard_url_v1',pack.leaderboardUrl.trim());window.dispatchEvent(new CustomEvent('thithu:cloud-url-updated'));}catch(_){}}if(Array.isArray(pack.studentAccounts)&&pack.studentAccounts.length){try{localStorage.setItem('thithu_student_accounts_v1',JSON.stringify(pack.studentAccounts));window.dispatchEvent(new CustomEvent('thithu:accounts-updated'));}catch(_){}}const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
+      if(!pack||pack.format!==FORMAT||!Array.isArray(pack.exams))throw new Error('File exam-bank.json sai định dạng. Hãy dùng file được tạo từ phần mềm này.');
+      if(typeof pack.leaderboardUrl==='string'&&pack.leaderboardUrl.trim().startsWith('http')){try{localStorage.setItem('thithu_cloud_leaderboard_url_v1',pack.leaderboardUrl.trim());window.dispatchEvent(new CustomEvent('thithu:cloud-url-updated'));}catch(_){}}
+      if(Array.isArray(pack.studentAccounts)&&pack.studentAccounts.length){try{localStorage.setItem('thithu_student_accounts_v1',JSON.stringify(pack.studentAccounts));window.dispatchEvent(new CustomEvent('thithu:accounts-updated'));}catch(_){}}
+      const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
       const sig=signature(pack),now=await allExams(),prev=now.filter(e=>e&&e.sharedSource===SOURCE);
-      if(localStorage.getItem(SIG_KEY)===sig&&prev.length===valid.length){const m='Đã có '+valid.length+' đề của giáo viên trên thiết bị này. Không có bản cập nhật mới.';setStatus(m);if(!silent)notify(m,'success');return;}
-      const map=subjectMap();prev.forEach(e=>delete map[e.id]);
-      const seen=new Set(),incoming=valid.map((src,i)=>{const orig=String(src.id||'shared_'+i);let id='shared_netlify_'+orig,k=1;while(seen.has(id))id='shared_netlify_'+orig+'_'+(k++);seen.add(id);const e=JSON.parse(JSON.stringify(src));e.id=id;e.name=String(src.name||'Đề thi '+(i+1));e.t=Number(src.t)||Date.now();e.n=Number(src.n)||e.questions.length;e.sharedSource=SOURCE;e.sharedOriginalId=orig;map[id]=SUBJECTS.includes(src.subject)?src.subject:inferSubject(src);return e;});
-      await replaceShared(incoming);writeMap(map);localStorage.setItem(SIG_KEY,sig);
+      if(!force&&localStorage.getItem(SIG_KEY)===sig&&prev.length===valid.length){
+        const m='Đã có '+valid.length+' đề mới nhất trên thiết bị này. Không có bản cập nhật mới.';
+        setStatus(m,false);if(!silent)notify(m,'success');return;
+      }
+      const map=subjectMap(), gMap=gradeMap();
+      prev.forEach(e=>{delete map[e.id];delete gMap[e.id];});
+      const seen=new Set(),incoming=valid.map((src,i)=>{
+        const orig=String(src.id||'shared_'+i).replace(/^shared_netlify_/,'');
+        let id='shared_netlify_'+orig,k=1;
+        while(seen.has(id))id='shared_netlify_'+orig+'_'+(k++);
+        seen.add(id);
+        const e=JSON.parse(JSON.stringify(src));
+        e.id=id;e.name=String(src.name||'Đề thi '+(i+1));e.t=Number(src.t)||Date.now();e.n=Number(src.n)||e.questions.length;e.sharedSource=SOURCE;e.sharedOriginalId=orig;
+        const sub=(typeof src.subject==='string'&&src.subject.trim())?src.subject.trim():inferSubject(src);
+        map[id]=sub;
+        if(typeof src.grade==='string'&&src.grade.trim())gMap[id]=src.grade.trim();
+        return e;
+      });
+      await replaceShared(incoming);writeMap(map);writeGradeMap(gMap);localStorage.setItem(SIG_KEY,sig);
       const refresh=$('v30Refresh');if(refresh)refresh.click();
-      const m=incoming.length?'Đã tải thành công '+incoming.length+' đề từ giáo viên. Chọn môn học bên dưới, sau đó nhấn “Mở đề” để làm bài.':'Kho đề giáo viên hiện chưa có đề nào.';setStatus(m);if(!silent)notify(m,incoming.length?'success':'warning');
-    }catch(e){console.error('V3.6.1 sync:',e);const m='Không tải được kho đề giáo viên: '+(e.message||e)+'. Hãy kiểm tra file exam-bank.json và địa chỉ website.';setStatus(m);if(!silent)notify(m,'error');}
-    finally{if(b){b.disabled=false;b.textContent='↻ Tải/Cập nhật đề từ giáo viên';}}
+      const m=incoming.length?'Đã tải thành công '+incoming.length+' đề từ kho đề trên web. Chọn môn học bên dưới để mở đề!':'Kho đề trên web hiện chưa có đề nào.';
+      setStatus(m,false);if(!silent)notify(m,incoming.length?'success':'warning');
+    }catch(e){console.error('V5.3 sync:',e);const m='Không tải được kho đề: '+(e.message||e)+'. Hãy kiểm tra mạng và file exam-bank.json.';setStatus(m,false);if(!silent)notify(m,'error');}
+    finally{
+      if(b){b.disabled=false;b.textContent='↻ Tải/Cập nhật đề từ giáo viên';}
+      if(tb){tb.disabled=false;tb.textContent='↻ Kéo đề từ web về để sửa';}
+    }
   }
+
   function makeUI(){
     const lib=$('v30Library');if(!lib)return false;
     if(!$('v361TeacherPanel')){
-      const p=document.createElement('section');p.id='v361TeacherPanel';p.innerHTML='<h4>📤 PHÁT HÀNH KHO ĐỀ CHO HỌC SINH</h4><div>1. Nạp Word/PDF vào phần mềm và kiểm tra câu hỏi. 2. Mở Kho đề để chắc chắn đề đã được lưu. 3. Nhấn nút dưới đây để tải file <b>exam-bank.json</b>. 4. Thay file đó trong thư mục website, cùng cấp với <b>index.html</b>, rồi tải lại toàn bộ thư mục lên Netlify.</div><button id="v361ExportBtn" type="button">⬇ Xuất kho đề cho học sinh (exam-bank.json)</button><div id="v361TeacherStatus" role="status">Chưa xuất kho đề ở phiên làm việc này.</div>';
+      const p=document.createElement('section');p.id='v361TeacherPanel';
+      p.innerHTML=
+        '<h4>📤 PHÁT HÀNH KHO ĐỀ CHO HỌC SINH (TỰ ĐỘNG LÊN GITHUB / VERCEL)</h4>'+
+        '<div>Sau khi nạp đề Word/PDF hoặc sửa đáp án trên máy tính hay điện thoại, bấm nút <b>🚀 Đẩy tự động lên GitHub</b> — hệ thống sẽ tự gộp với các môn cũ và Vercel tự cập nhật cho học sinh sau ~30 giây.</div>'+
+        '<div id="v53PublishHealthBadge">⏳ Đang kiểm tra kết nối đẩy tự động lên GitHub…</div>'+
+        '<label class="v53-merge-opt"><input id="v53MergeToggle" type="checkbox" checked><span>Tự động gộp với các đề đang có trên web (giữ nguyên các môn cũ, chỉ thêm môn mới &amp; cập nhật câu đã sửa — rất an toàn khi thao tác trên điện thoại)</span></label>'+
+        '<div class="v53-btn-row">'+
+          '<button id="v53PublishBtn" type="button">🚀 Đẩy tự động lên GitHub</button>'+
+          '<button id="v53PullToEditBtn" type="button">↻ Kéo đề từ web về để sửa</button>'+
+          '<button id="v361ExportBtn" type="button">⬇ Tải file exam-bank.json (Thủ công)</button>'+
+        '</div>'+
+        '<div id="v361TeacherStatus" role="status">Sẵn sàng phát hành kho đề cho học sinh.</div>';
       const head=$('v30Head');if(head)head.insertAdjacentElement('afterend',p);else lib.prepend(p);
+      $('v53PublishBtn').addEventListener('click',publishToGithub);
+      $('v53PullToEditBtn').addEventListener('click',()=>syncBank(false,true));
       $('v361ExportBtn').addEventListener('click',exportBank);
+      checkPublishHealth(false);
     }
     if(!$('v361StudentPanel')){
-      const p=document.createElement('section');p.id='v361StudentPanel';p.innerHTML='<h4>📚 ĐỀ CƯƠNG / ĐỀ THI GIÁO VIÊN ĐÃ GIAO</h4><div>Nhấn tải/cập nhật để nhận đề mới nhất. Sau khi tải xong, mở rộng danh sách Kho đề bên dưới, chọn môn học và nhấn “Mở đề”.</div><button id="v361StudentRefresh" type="button">↻ Tải/Cập nhật đề từ giáo viên</button><button id="v361StudentOpenList" type="button">Mở danh sách đề</button><div id="v361StudentStatus" role="status">Đang kiểm tra kho đề chung…</div>';
+      const p=document.createElement('section');p.id='v361StudentPanel';
+      p.innerHTML='<h4>📚 ĐỀ CƯƠNG / ĐỀ THI GIÁO VIÊN ĐÃ GIAO</h4><div>Nhấn tải/cập nhật để nhận đề mới nhất. Sau khi tải xong, mở rộng danh sách Kho đề bên dưới, chọn môn học và nhấn “Mở đề”.</div><button id="v361StudentRefresh" type="button">↻ Tải/Cập nhật đề từ giáo viên</button><button id="v361StudentOpenList" type="button">Mở danh sách đề</button><div id="v361StudentStatus" role="status">Đang kiểm tra kho đề chung…</div>';
       const head=$('v30Head');if(head)head.insertAdjacentElement('afterend',p);else lib.prepend(p);
-      $('v361StudentRefresh').addEventListener('click',()=>syncBank(false));
+      $('v361StudentRefresh').addEventListener('click',()=>syncBank(false,true));
       $('v361StudentOpenList').addEventListener('click',()=>{const body=$('v30Body'),toggle=$('v30Toggle');if(body)body.classList.remove('v30-hide');if(toggle)toggle.textContent='▲ Thu gọn';$('v30List')?.scrollIntoView({behavior:'smooth',block:'start'});});
     }
     return true;
   }
+
   function start(){
     let ran=false;
-    const tryInstall=()=>{if(makeUI()&&!ran){ran=true;syncBank(true);}};
+    const tryInstall=()=>{if(makeUI()&&!ran){ran=true;syncBank(true,false);}};
     tryInstall();
     if(!ran){const mo=new MutationObserver(()=>{tryInstall();if(ran)mo.disconnect();});mo.observe(document.body,{childList:true,subtree:true});}
-    window.addEventListener('online',()=>syncBank(true));
+    window.addEventListener('online',()=>syncBank(true,false));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
