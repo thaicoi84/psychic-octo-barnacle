@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="5.3-k12-auto-publish-github-vercel">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="5.4-k12-rename-autosync-live-chat">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -3660,8 +3660,15 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
 
   async function libSave() {
     const qs = window.__qs || parsedQuestions; if (!qs || !qs.length) return;
+    const isFreshUpload = !!pendingName;
     if (pendingName || !cur) { cur = { id: 'e' + Date.now(), name: pendingName || 'Đề dán ' + fmtT(Date.now()) }; pendingName = null; }
-    try { await dbPut({ id: cur.id, name: cur.name, t: Date.now(), n: qs.length, questions: JSON.parse(JSON.stringify(qs)) }); libRefresh(); }
+    const rec = { id: cur.id, name: cur.name, t: Date.now(), n: qs.length, questions: JSON.parse(JSON.stringify(qs)) };
+    window.__v54CurrentExam = { id: cur.id, name: cur.name, n: qs.length };
+    try {
+      await dbPut(rec);
+      libRefresh();
+      window.dispatchEvent(new CustomEvent('thithu:exam-saved', { detail: { id: cur.id, name: cur.name, isFreshUpload } }));
+    }
     catch (e) { console.error(e); showToast('Không lưu được đề vào kho: ' + e.message, 'warning'); }
   }
   window.libSave = libSave;
@@ -3682,6 +3689,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
   async function libOpen(id) {
     const e = (await dbAll()).find(x => x.id === id); if (!e) return;
     cur = { id: e.id, name: e.name }; pendingName = null;
+    window.__v54CurrentExam = { id: e.id, name: e.name, subject: e.subject || '', n: e.n || (e.questions ? e.questions.length : 0) };
     window.__qs = parsedQuestions = e.questions; setRaw(e.questions);
     renderQuestions(); generateExamSets(); updateExportOutput(); report(e.questions);
     showToast(`Đã mở đề "${e.name}" (${e.questions.length} câu)`, 'success');
@@ -3701,7 +3709,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
       return `<div class="p-2.5 rounded-xl border ${isCur ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200'} space-y-1">
         <div class="font-bold text-slate-800 break-words">${esc(e.name)}${isCur ? ' <span class="text-indigo-600">(đang mở)</span>' : ''}</div>
         <div class="text-slate-500">${fmtT(e.t)} • ${e.n} câu: ${c.tn || 0} trắc nghiệm, ${c.ds || 0} đúng/sai, ${c.tln || 0} trả lời ngắn, ${c.tl || 0} tự luận</div>
-        <div class="flex gap-2"><button data-open="${e.id}" class="px-3 py-1 bg-indigo-600 text-white rounded-lg font-bold">Mở để làm</button><button data-del="${e.id}" class="px-3 py-1 bg-red-50 text-red-600 border border-red-200 rounded-lg font-bold">Xóa</button></div></div>`;
+        <div class="flex gap-2 flex-wrap"><button data-open="${e.id}" class="px-3 py-1 bg-indigo-600 text-white rounded-lg font-bold">Mở để làm</button><button data-ren="${e.id}" class="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg font-bold">✏️ Đổi tên</button><button data-del="${e.id}" class="px-3 py-1 bg-red-50 text-red-600 border border-red-200 rounded-lg font-bold">Xóa</button></div></div>`;
     }).join('') : '<div class="text-slate-500">Kho đang trống. Đề bạn nạp sẽ tự được lưu ở đây.</div>';
     libClear.classList.toggle('hidden', !all.length);
   }
@@ -3713,7 +3721,8 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
   document.body.append(libBtn, libPanel);
   const libList = libPanel.querySelector('#libList'), libClear = libPanel.querySelector('#libClear');
   libBtn.onclick = () => { libPanel.classList.toggle('hidden'); libRefresh(); };
-  libList.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) libOpen(b.dataset.open); if (b.dataset.del) libDelete(b.dataset.del); });
+  libList.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) libOpen(b.dataset.open); if (b.dataset.ren && typeof window.v54OpenRenameModal === 'function') window.v54OpenRenameModal(b.dataset.ren); if (b.dataset.del) libDelete(b.dataset.del); });
+  window.v54SyncCurExamName = (id, newName) => { if (cur && cur.id === id) cur.name = newName; libRefresh(); };
   libClear.onclick = async () => { if (confirm('Xóa TẤT CẢ đề trong kho? Không thể khôi phục.')) { await dbClear(); cur = null; libRefresh(); } };
   libRefresh();
 
@@ -4853,6 +4862,9 @@ body.v24-in-exam #v25StudentHome { display:none !important; }
 .v30-doc small{display:block;color:#64748b;font-size:11px;margin-top:4px}
 .v30-doc .warn{color:#b45309;font-weight:700}
 .v30-doc button.open{background:#2563eb;color:#fff;border-radius:10px;padding:9px 12px;font-size:11px;font-weight:850;white-space:nowrap}
+.v30-doc button.rename{background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:800;white-space:nowrap}
+.v30-doc button.rename:hover{background:#fef3c7}
+.v30-doc .v54-new-pill{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;vertical-align:middle}
 .v30-doc button.del{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;font-size:11px;font-weight:800}
 .v30-doc select{padding:7px;border:1px solid #cbd5e1;border-radius:9px;font-size:11px;max-width:150px}
 body.v22-student-mode .v30-teacher-only{display:none!important}
@@ -4955,6 +4967,7 @@ function setCollapsed(c){
   b.classList.toggle('v30-hide',c);t.textContent=c?'▼ Mở rộng kho đề':'▲ Thu gọn';
 }
 function openExam(e){
+  window.__v54CurrentExam={id:e.id,name:e.name,subject:subjectOf(e),n:e.n||(e.questions?e.questions.length:0)};
   const origin=document.querySelector('#libList button[data-open="'+e.id+'"]');
   if(origin){origin.click()}
   else{
@@ -4994,10 +5007,18 @@ function render(){
     d.textContent='Chưa có đề trong kho trên thiết bị này. Giáo viên hãy nạp đề ở chế độ giáo viên.';
     list.appendChild(d);return;
   }
-  shown.forEach(({e,s})=>{
+  const latestTime = shown.length ? Math.max(...shown.map(x => Number(x.e.t) || 0)) : 0;
+  shown.forEach(({e,s}, idx)=>{
     const row=document.createElement('div');row.className='v30-doc';
     const info=document.createElement('div');info.className='info';
     const t=document.createElement('strong');t.textContent=e.name;
+    const isFresh = (idx === 0 && latestTime > 0 && (Date.now() - Number(e.t || 0)) < 1000 * 60 * 60 * 72);
+    if (isFresh) {
+      const pill = document.createElement('span');
+      pill.className = 'v54-new-pill';
+      pill.textContent = 'MỚI NHẤT';
+      t.appendChild(pill);
+    }
     const m=document.createElement('small');
     m.textContent=e.n+' câu · '+s+' · '+new Date(e.t).toLocaleString('vi-VN');
     info.append(t,m);
@@ -5013,6 +5034,8 @@ function render(){
     row.appendChild(ss);
     const ob=document.createElement('button');ob.type='button';ob.className='open';ob.textContent='Mở đề';
     ob.addEventListener('click',()=>openExam(e));row.appendChild(ob);
+    const rb=document.createElement('button');rb.type='button';rb.className='rename v30-teacher-only';rb.textContent='✏️ Đổi tên';
+    rb.addEventListener('click',()=>{if(typeof window.v54OpenRenameModal==='function')window.v54OpenRenameModal(e.id);});row.appendChild(rb);
     const db=document.createElement('button');db.type='button';db.className='del v30-teacher-only';db.textContent='Xóa';
     db.addEventListener('click',()=>deleteExam(e));row.appendChild(db);
     list.appendChild(row);
@@ -5940,7 +5963,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       }catch(_){}
     }
 
-    const exams=Array.from(byCid.values());
+    const exams=Array.from(byCid.values()).sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
     const localLb=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();
     let localAcc=[];try{localAcc=JSON.parse(localStorage.getItem('thithu_student_accounts_v1')||'[]')||[];}catch(_){}
 
@@ -5993,7 +6016,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   window.v53CheckPublishHealth=checkPublishHealth;
 
-  async function publishToGithub(){
+  async function publishToGithub(skipConfirm){
     const btn=$('v53PublishBtn');
     const mergeChk=$('v53MergeToggle');
     const mergeWithRemote=mergeChk?mergeChk.checked:true;
@@ -6045,7 +6068,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const modeDesc=mergeWithRemote
         ?'Chế độ GỘP THÔNG MINH: giữ nguyên các môn cũ trên web + thêm/cập nhật '+totalCount+' đề từ máy này.'
         :'Chế độ THAY THẾ TOÀN BỘ: ghi đè kho đề trên web bằng đúng '+totalCount+' đề hiện có trên máy này.';
-      if(!confirm('Xác nhận đẩy tự động exam-bank.json lên GitHub ('+(health.repo||'kho đề thi')+')?\n\n'+modeDesc+'\nDung lượng gửi: '+Math.round(byteLen/1024)+' KB'))return;
+      if(!skipConfirm && !confirm('Xác nhận đẩy tự động exam-bank.json lên GitHub ('+(health.repo||'kho đề thi')+')?\n\n'+modeDesc+'\nDung lượng gửi: '+Math.round(byteLen/1024)+' KB'))return;
 
       if(btn){btn.disabled=true;btn.textContent='⏳ Đang đẩy lên GitHub…';}
       setStatus('Đang gửi dữ liệu kho đề sang Vercel để cập nhật GitHub…',false);
@@ -6135,9 +6158,41 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         if(typeof src.grade==='string'&&src.grade.trim())gMap[id]=src.grade.trim();
         return e;
       });
+      incoming.sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
+      const prevIds=new Set(prev.map(e=>String(e.sharedOriginalId||e.id||'').replace(/^shared_netlify_/,'')));
+      const prevSig=localStorage.getItem(SIG_KEY)||'';
+      const hasBrandNew=prevSig!=='' && prevSig!==sig;
+      const newestExam=incoming[0]||null;
+      const newlyAddedExams=incoming.filter(e=>!prevIds.has(String(e.sharedOriginalId||'')));
       await replaceShared(incoming);writeMap(map);writeGradeMap(gMap);localStorage.setItem(SIG_KEY,sig);
       const refresh=$('v30Refresh');if(refresh)refresh.click();
-      const m=incoming.length?'Đã tải thành công '+incoming.length+' đề từ kho đề trên web. Chọn môn học bên dưới để mở đề!':'Kho đề trên web hiện chưa có đề nào.';
+
+      // Tự động nạp đề MỚI NHẤT vào tài khoản học sinh khi giáo viên vừa up đề mới (hoặc khi học sinh chưa mở đề nào)
+      const isStudentMode=document.body.classList.contains('v22-student-mode');
+      const isInExam=document.body.classList.contains('v24-in-exam');
+      const hasNoActiveQ=!Array.isArray(window.parsedQuestions)&&!(typeof parsedQuestions!=='undefined'&&parsedQuestions.length>0);
+      if(newestExam && isStudentMode && !isInExam && (hasBrandNew || hasNoActiveQ || !silent)){
+        try{
+          const targetNewest=newlyAddedExams[0]||newestExam;
+          parsedQuestions=JSON.parse(JSON.stringify(targetNewest.questions));
+          window.__qs=parsedQuestions;
+          window.__v54CurrentExam={id:targetNewest.id,name:targetNewest.name,subject:map[targetNewest.id]||inferSubject(targetNewest),n:targetNewest.n||targetNewest.questions.length};
+          if(typeof renderQuestions==='function')renderQuestions();
+          if(typeof generateExamSets==='function')generateExamSets({record:false});
+          if(typeof updateExportOutput==='function')updateExportOutput();
+          const subTitleEl=$('examSetsSubtitle');
+          if(subTitleEl)subTitleEl.textContent='Đề mới nhất: '+targetNewest.name+' ('+targetNewest.questions.length+' câu) • Tự động cập nhật từ giáo viên';
+          if(hasBrandNew){
+            const alertTxt='🆕 Giáo viên vừa đăng đề mới: "'+targetNewest.name+'"! Đã tự động cập nhật sẵn vào tài khoản của em.';
+            notify(alertTxt,'success');
+            if(typeof window.v45CompanionSay==='function'){
+              window.v45CompanionSay('Cô thầy vừa đăng đề mới nhất là '+targetNewest.name+' đó! Mình đã tự động tải sẵn bộ đề mới cho em rồi nè!',true,9000);
+            }
+          }
+        }catch(autoErr){console.warn('V5.4 auto-load newest exam:',autoErr);}
+      }
+
+      const m=incoming.length?('Đã đồng bộ tự động '+incoming.length+' đề từ giáo viên. Đề mới nhất: '+(newestExam?newestExam.name:'')):'Kho đề trên web hiện chưa có đề nào.';
       setStatus(m,false);if(!silent)notify(m,incoming.length?'success':'warning');
     }catch(e){console.error('V5.3 sync:',e);const m='Không tải được kho đề: '+(e.message||e)+'. Hãy kiểm tra mạng và file exam-bank.json.';setStatus(m,false);if(!silent)notify(m,'error');}
     finally{
@@ -6155,14 +6210,25 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         '<div>Sau khi nạp đề Word/PDF hoặc sửa đáp án trên máy tính hay điện thoại, bấm nút <b>🚀 Đẩy tự động lên GitHub</b> — hệ thống sẽ tự gộp với các môn cũ và Vercel tự cập nhật cho học sinh sau ~30 giây.</div>'+
         '<div id="v53PublishHealthBadge">⏳ Đang kiểm tra kết nối đẩy tự động lên GitHub…</div>'+
         '<label class="v53-merge-opt"><input id="v53MergeToggle" type="checkbox" checked><span>Tự động gộp với các đề đang có trên web (giữ nguyên các môn cũ, chỉ thêm môn mới &amp; cập nhật câu đã sửa — rất an toàn khi thao tác trên điện thoại)</span></label>'+
+        '<label class="v53-merge-opt"><input id="v54AutoPublishOnUpload" type="checkbox"><span>Tự động đẩy lên GitHub ngay sau khi nạp file đề mới (khi bật, học sinh sẽ tự động nhận đề mới sau ~30 giây)</span></label>'+
         '<div class="v53-btn-row">'+
           '<button id="v53PublishBtn" type="button">🚀 Đẩy tự động lên GitHub</button>'+
+          '<button id="v54RenameCurrentBtn" type="button" style="background:#f59e0b;color:#fff">✏️ Đổi tên đề đang mở</button>'+
           '<button id="v53PullToEditBtn" type="button">↻ Kéo đề từ web về để sửa</button>'+
           '<button id="v361ExportBtn" type="button">⬇ Tải file exam-bank.json (Thủ công)</button>'+
         '</div>'+
         '<div id="v361TeacherStatus" role="status">Sẵn sàng phát hành kho đề cho học sinh.</div>';
       const head=$('v30Head');if(head)head.insertAdjacentElement('afterend',p);else lib.prepend(p);
-      $('v53PublishBtn').addEventListener('click',publishToGithub);
+      $('v53PublishBtn').addEventListener('click',()=>publishToGithub(false));
+      $('v54RenameCurrentBtn')?.addEventListener('click',()=>{
+        const curId=(window.__v54CurrentExam&&window.__v54CurrentExam.id)||'';
+        if(typeof window.v54OpenRenameModal==='function')window.v54OpenRenameModal(curId);
+      });
+      const autoPubChk=$('v54AutoPublishOnUpload');
+      if(autoPubChk){
+        autoPubChk.checked=localStorage.getItem('thithu_auto_publish_upload_v1')==='1';
+        autoPubChk.addEventListener('change',()=>{try{localStorage.setItem('thithu_auto_publish_upload_v1',autoPubChk.checked?'1':'0');}catch(_){}});
+      }
       $('v53PullToEditBtn').addEventListener('click',()=>syncBank(false,true));
       $('v361ExportBtn').addEventListener('click',exportBank);
       checkPublishHealth(false);
@@ -6183,6 +6249,31 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     tryInstall();
     if(!ran){const mo=new MutationObserver(()=>{tryInstall();if(ran)mo.disconnect();});mo.observe(document.body,{childList:true,subtree:true});}
     window.addEventListener('online',()=>syncBank(true,false));
+    window.v54SyncBankNow=(silent,force)=>syncBank(silent,force);
+    window.v54PublishNow=(skipConfirm)=>publishToGithub(!!skipConfirm);
+
+    // Tự động kiểm tra đề mới định kỳ mỗi 45 giây & khi học sinh quay lại tab (không làm gián đoạn nếu đang thi)
+    let lastAutoSyncAt=Date.now();
+    const maybeAutoSync=()=>{
+      if(document.hidden)return;
+      if(!document.body.classList.contains('v22-student-mode'))return;
+      if(document.body.classList.contains('v24-in-exam'))return;
+      if(Date.now()-lastAutoSyncAt<25000)return;
+      lastAutoSyncAt=Date.now();
+      syncBank(true,false);
+    };
+    setInterval(maybeAutoSync,45000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')maybeAutoSync();});
+
+    // Nếu giáo viên bật chế độ tự đẩy lên GitHub sau khi nạp file đề mới
+    window.addEventListener('thithu:exam-saved',(ev)=>{
+      const isFresh=ev&&ev.detail&&ev.detail.isFreshUpload;
+      if(!isFresh)return;
+      if(document.body.classList.contains('v22-student-mode'))return;
+      if(localStorage.getItem('thithu_auto_publish_upload_v1')==='1'){
+        setTimeout(()=>publishToGithub(true),900);
+      }
+    });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
@@ -9894,19 +9985,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const ADMIN_PIN_KEY = 'thithu_teacher_admin_pin_v1';
 
   const APPS_SCRIPT_CODE = `// =========================================================================
-// MÃ KẾT NỐI GOOGLE SHEETS: TÀI KHOẢN HỌC SINH + BẢNG XẾP HẠNG + ĐIỂM SAO
-// Hướng dẫn:
-// 1. Vào Google Sheets -> Tiện ích mở rộng -> Apps Script -> Dán toàn bộ mã này.
-// 2. Có thể đổi mã PIN quản trị của giáo viên ở dòng ADMIN_PIN bên dưới.
-// 3. Bấm Triển khai (Deploy) -> Tùy chọn triển khai mới (hoặc Quản lý triển khai -> Phiên bản mới)
-//    - Loại: Ứng dụng web (Web app)
-//    - Thực thi dưới dạng: Tôi (Me)
-//    - Người có quyền truy cập: Bất kỳ ai (Anyone)
+// MÃ KẾT NỐI GOOGLE SHEETS V5.4:
+// TÀI KHOẢN HỌC SINH + BẢNG XẾP HẠNG + ĐIỂM SAO + ĐANG THI TRỰC TUYẾN + PHÒNG CHAT TRAO ĐỔI BÀI
+// Hướng dẫn cập nhật:
+// 1. Mở Google Sheets -> Tiện ích mở rộng -> Apps Script -> Xóa mã cũ, dán toàn bộ mã này.
+// 2. Có thể đổi mã PIN quản trị của giáo viên ở dòng ADMIN_PIN bên dưới (mặc định: 009119).
+// 3. Bấm Triển khai (Deploy) -> Quản lý các mục triển khai (Manage deployments)
+//    -> Bấm biểu tượng cây bút (Chỉnh sửa) -> Phiên bản: chọn "Phiên bản mới" -> Bấm Triển khai.
+//    (URL Web App sẽ giữ nguyên không cần dán lại vào web!)
 // =========================================================================
 
 const ADMIN_PIN = '009119'; // Giáo viên có thể đổi mã PIN quản trị tại đây
 const SCORE_SHEET = 'BangXepHang';
 const ACCOUNT_SHEET = 'TaiKhoanHocSinh';
+const CHAT_SHEET = 'ChatTraoDoi';
+const PRESENCE_CACHE_KEY = 'THITHU_LIVE_PRESENCE_V1';
+const CHAT_CACHE_KEY = 'THITHU_LIVE_CHAT_V1';
+const CHAT_LOCK_PROP = 'THITHU_CHAT_LOCKED_V1';
+const PRESENCE_TTL_MS = 95000; // Tự coi là ngoại tuyến sau 95 giây không có tín hiệu
 
 function getScoreSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -9930,10 +10026,29 @@ function getAccountSheet_() {
   return sh;
 }
 
+function getChatSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CHAT_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(CHAT_SHEET);
+    sh.appendRow(['id', 'time', 'fromUser', 'fromName', 'fromClass', 'role', 'toUser', 'toName', 'text']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
 function jsonOut_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+function isChatLocked_() {
+  try {
+    return PropertiesService.getScriptProperties().getProperty(CHAT_LOCK_PROP) === '1';
+  } catch (_) {
+    return false;
+  }
 }
 
 function readAllScores_() {
@@ -9984,9 +10099,127 @@ function readAllAccounts_() {
   return list;
 }
 
+function readPresenceMap_() {
+  const cache = CacheService.getScriptCache();
+  const raw = cache.get(PRESENCE_CACHE_KEY);
+  let map = {};
+  if (raw) {
+    try { map = JSON.parse(raw) || {}; } catch (_) { map = {}; }
+  }
+  const now = Date.now();
+  const clean = {};
+  Object.keys(map).forEach(k => {
+    const item = map[k];
+    if (item && (now - Number(item.lastSeen || 0)) <= PRESENCE_TTL_MS) {
+      clean[k] = item;
+    }
+  });
+  return clean;
+}
+
+function presenceListFromMap_(map) {
+  return Object.keys(map)
+    .map(k => map[k])
+    .sort((a, b) => {
+      if (a.status === 'in_exam' && b.status !== 'in_exam') return -1;
+      if (b.status === 'in_exam' && a.status !== 'in_exam') return 1;
+      return (Number(b.lastSeen) || 0) - (Number(a.lastSeen) || 0);
+    });
+}
+
+function updatePresence_(entry, removeOnly) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(4000);
+    const cache = CacheService.getScriptCache();
+    const map = readPresenceMap_();
+    const key = String(entry.username || '').trim().toLowerCase();
+    if (key) {
+      if (removeOnly) {
+        delete map[key];
+      } else {
+        map[key] = {
+          username: key,
+          fullName: String(entry.fullName || key).slice(0, 60),
+          className: String(entry.className || '').slice(0, 24),
+          role: entry.role === 'teacher' ? 'teacher' : 'student',
+          status: entry.status === 'in_exam' ? 'in_exam' : 'online',
+          subject: String(entry.subject || '').slice(0, 60),
+          examName: String(entry.examName || '').slice(0, 120),
+          progress: String(entry.progress || '').slice(0, 40),
+          lastSeen: Date.now()
+        };
+      }
+      cache.put(PRESENCE_CACHE_KEY, JSON.stringify(map), 600);
+    }
+    return presenceListFromMap_(map);
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function readRecentChats_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(CHAT_CACHE_KEY);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+  }
+  const sh = getChatSheet_();
+  const values = sh.getDataRange().getValues();
+  const list = [];
+  for (let i = Math.max(1, values.length - 120); i < values.length; i++) {
+    const r = values[i];
+    if (!r[0] || !r[8]) continue;
+    list.push({
+      id: String(r[0]),
+      time: String(r[1] || ''),
+      fromUser: String(r[2] || '').trim().toLowerCase(),
+      fromName: String(r[3] || ''),
+      fromClass: String(r[4] || ''),
+      role: String(r[5] || 'student'),
+      toUser: String(r[6] || 'all').trim().toLowerCase(),
+      toName: String(r[7] || ''),
+      text: String(r[8] || '')
+    });
+  }
+  try { cache.put(CHAT_CACHE_KEY, JSON.stringify(list), 120); } catch (_) {}
+  return list;
+}
+
+function filterChatsForUser_(allChats, viewerUser, viewerRole) {
+  const u = String(viewerUser || '').trim().toLowerCase();
+  const isTeacher = viewerRole === 'teacher';
+  return allChats.filter(m => {
+    if (!m.toUser || m.toUser === 'all') return true;
+    if (isTeacher) return true; // Giáo viên có thể theo dõi để hỗ trợ & quản lý lớp
+    if (!u) return false;
+    return m.fromUser === u || m.toUser === u;
+  }).slice(-70);
+}
+
 function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'leaderboard';
+
+    if (action === 'liveState') {
+      const uname = String((e.parameter && e.parameter.username) || '').trim().toLowerCase();
+      const role = String((e.parameter && e.parameter.role) || 'student').trim().toLowerCase();
+      const online = presenceListFromMap_(readPresenceMap_());
+      const allChats = readRecentChats_();
+      const messages = filterChatsForUser_(allChats, uname, role);
+      return jsonOut_({
+        ok: true,
+        version: '5.4',
+        online: online,
+        messages: messages,
+        chatLocked: isChatLocked_(),
+        serverTime: Date.now()
+      });
+    }
+
     if (action === 'listAccounts') {
       const pin = String((e.parameter && e.parameter.adminPin) || '').trim();
       if (pin !== ADMIN_PIN) return jsonOut_({ ok: false, error: 'Sai mã PIN giáo viên!' });
@@ -10011,6 +10244,7 @@ function doGet(e) {
       }));
       return jsonOut_({ ok: true, accounts: enriched, recordsCount: scores.length });
     }
+
     const records = readAllScores_();
     return jsonOut_({ ok: true, count: records.length, records: records });
   } catch (err) {
@@ -10023,6 +10257,82 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(raw);
     const action = body.action || 'submitScore';
+
+    // 0A. Cập nhật trạng thái đang trực tuyến / đang thi môn nào
+    if (action === 'heartbeat') {
+      const online = updatePresence_(body, false);
+      return jsonOut_({ ok: true, online: online, chatLocked: isChatLocked_(), serverTime: Date.now() });
+    }
+
+    // 0B. Rời khỏi phần mềm / đăng xuất
+    if (action === 'leave') {
+      updatePresence_(body, true);
+      return jsonOut_({ ok: true });
+    }
+
+    // 0C. Gửi tin nhắn trao đổi bài (phòng chung hoặc nhắn riêng 1-1)
+    if (action === 'sendChat') {
+      const role = body.role === 'teacher' ? 'teacher' : 'student';
+      const uname = String(body.username || '').trim().toLowerCase();
+      const text = String(body.text || '').replace(/\\s+/g, ' ').trim().slice(0, 320);
+      if (!text) return jsonOut_({ ok: false, error: 'Nội dung tin nhắn trống.' });
+
+      let fromName = String(body.fullName || uname || 'Học sinh').trim().slice(0, 60);
+      let fromClass = String(body.className || '').trim().slice(0, 24);
+
+      if (role === 'teacher') {
+        if (String(body.adminPin || '').trim() !== ADMIN_PIN) {
+          return jsonOut_({ ok: false, error: 'Sai mã PIN giáo viên!' });
+        }
+        fromName = fromName || 'Giáo viên';
+        fromClass = 'GV';
+      } else {
+        if (isChatLocked_()) {
+          return jsonOut_({ ok: false, error: 'Giáo viên đang tạm khóa phòng chat trong giờ làm bài.' });
+        }
+        const accounts = readAllAccounts_();
+        const pass = String(body.password || '').trim();
+        const hit = accounts.find(a => a.username === uname);
+        if (!hit || (pass && hit.password !== pass)) {
+          return jsonOut_({ ok: false, error: 'Không xác thực được tài khoản học sinh.' });
+        }
+        if (hit.status === 'locked') {
+          return jsonOut_({ ok: false, error: 'Tài khoản đang bị tạm khóa.' });
+        }
+        fromName = hit.fullName || fromName;
+        fromClass = hit.className || fromClass;
+      }
+
+      const toUser = String(body.toUser || 'all').trim().toLowerCase() || 'all';
+      const toName = toUser === 'all' ? 'Cả lớp' : String(body.toName || toUser).trim().slice(0, 60);
+      const msg = {
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        time: new Date().toISOString(),
+        fromUser: role === 'teacher' ? 'admin' : uname,
+        fromName: fromName,
+        fromClass: fromClass,
+        role: role,
+        toUser: toUser,
+        toName: toName,
+        text: text
+      };
+
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(4000);
+        const sh = getChatSheet_();
+        sh.appendRow([msg.id, msg.time, msg.fromUser, msg.fromName, msg.fromClass, msg.role, msg.toUser, msg.toName, msg.text]);
+        // Giữ tối đa ~400 dòng gần nhất trong Sheet cho nhẹ
+        const lastRow = sh.getLastRow();
+        if (lastRow > 420) {
+          sh.deleteRows(2, lastRow - 320);
+        }
+        CacheService.getScriptCache().remove(CHAT_CACHE_KEY);
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
+      return jsonOut_({ ok: true, message: msg });
+    }
 
     // 1. Học sinh đăng nhập -> xác thực và trả về toàn bộ thành tích + sao + nhân vật đồng hành
     if (action === 'login') {
@@ -10084,9 +10394,25 @@ function doPost(e) {
       return jsonOut_({ ok: true });
     }
 
-    // Các thao tác quản trị tài khoản (yêu cầu ADMIN_PIN)
+    // Các thao tác quản trị (yêu cầu ADMIN_PIN)
     const pin = String(body.adminPin || '').trim();
     if (pin !== ADMIN_PIN) return jsonOut_({ ok: false, error: 'Sai mã PIN quản trị của giáo viên!' });
+
+    // 4A. Giáo viên khóa / mở phòng chat học sinh
+    if (action === 'setChatLock') {
+      const locked = !!body.locked;
+      PropertiesService.getScriptProperties().setProperty(CHAT_LOCK_PROP, locked ? '1' : '0');
+      return jsonOut_({ ok: true, chatLocked: locked });
+    }
+
+    // 4B. Giáo viên xóa lịch sử chat
+    if (action === 'clearChat') {
+      const sh = getChatSheet_();
+      const lastRow = sh.getLastRow();
+      if (lastRow > 1) sh.deleteRows(2, lastRow - 1);
+      CacheService.getScriptCache().remove(CHAT_CACHE_KEY);
+      return jsonOut_({ ok: true });
+    }
 
     const sh = getAccountSheet_();
     const accounts = readAllAccounts_();
@@ -10155,7 +10481,8 @@ function doPost(e) {
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   }
-}`;
+}
+`;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10366,6 +10693,8 @@ function doPost(e) {
           if (Array.isArray(resp.records)) writeJSON(CACHE_KEY, resp.records.slice(0, 1500));
           window.v48SetLoggedInStudent(resp.account, stu.password, stu.remember !== false);
           if (typeof window.v45RenderStudentDashboard === 'function') window.v45RenderStudentDashboard();
+          if (typeof window.v54SyncBankNow === 'function') window.v54SyncBankNow(true, false);
+          window.dispatchEvent(new CustomEvent('thithu:session-changed'));
           if (!silent && typeof showToast === 'function') showToast('Đã đồng bộ điểm số, sao và hồ sơ mới nhất!', 'success');
         } else if (resp && resp.error && /khóa|sai/i.test(resp.error)) {
           if (typeof showToast === 'function') showToast(resp.error, 'warning');
@@ -11127,5 +11456,945 @@ function doPost(e) {
   }
 })();
 </script>
+
+<!-- ==================== V5.4: ĐỔI TÊN ĐỀ THI + GIÁM SÁT ĐANG THI TRỰC TUYẾN + PHÒNG CHAT TRAO ĐỔI BÀI ==================== -->
+<style id="v54-live-style">
+  /* 1. Modal đổi tên đề thi (dành cho Giáo viên) */
+  #v54RenameModal {
+    position: fixed; inset: 0; z-index: 265;
+    background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  #v54RenameModal.v54-open { display: flex; }
+  .v54-rename-box {
+    width: 100%; max-width: 440px; background: #fff; border-radius: 22px;
+    padding: 20px; border: 2px solid #fbbf24; box-shadow: 0 24px 55px rgba(15, 23, 42, 0.25);
+  }
+
+  /* 2. Thẻ Danh sách học sinh đang trực tuyến & đang thi môn nào */
+  #v54LivePresenceCard {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 55%, #ecfdf5 100%);
+    border: 1.5px solid #bae6fd;
+    box-shadow: 0 8px 24px rgba(14, 165, 233, 0.08);
+  }
+  body.v24-in-exam #v54LivePresenceCard { display: none !important; }
+  .v54-live-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .v54-live-dot {
+    width: 9px; height: 9px; border-radius: 999px; background: #10b981;
+    display: inline-block; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
+    animation: v54Pulse 1.8s infinite;
+  }
+  @keyframes v54Pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+  }
+  .v54-live-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px;
+  }
+  .v54-user-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 11px; border-radius: 14px; background: #ffffff;
+    border: 1.5px solid #e2e8f0; transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+  .v54-user-pill.in-exam {
+    border-color: #fda4af; background: linear-gradient(135deg, #fff1f2 0%, #ffffff 100%);
+  }
+  .v54-user-pill.is-teacher {
+    border-color: #c4b5fd; background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%);
+  }
+  .v54-user-avatar {
+    width: 34px; height: 34px; border-radius: 12px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 13px; color: #fff;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  }
+  .v54-user-pill.in-exam .v54-user-avatar { background: linear-gradient(135deg, #f43f5e, #f97316); }
+  .v54-user-pill.is-teacher .v54-user-avatar { background: linear-gradient(135deg, #7c3aed, #4f46e5); }
+  .v54-dm-btn {
+    flex: none; padding: 5px 9px; border-radius: 10px;
+    background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;
+    font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
+  }
+  .v54-dm-btn:hover { background: #bae6fd; }
+
+  /* 3. Nút nổi Phòng Chat góc dưới bên trái (không đè nhân vật đồng hành góc phải) */
+  #v54ChatFab {
+    position: fixed; left: 16px; bottom: 16px; z-index: 205;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 11px 15px; border-radius: 999px; border: 2px solid #ffffff;
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    color: #ffffff; font-size: 12.5px; font-weight: 900;
+    box-shadow: 0 10px 26px rgba(37, 99, 235, 0.34);
+    cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  #v54ChatFab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(37, 99, 235, 0.42); }
+  body.v24-in-exam #v54ChatFab,
+  body.v24-in-exam #v54ChatDrawer { display: none !important; }
+  /* Tránh đè nút Kho đề góc dưới trái ở chế độ Giáo viên -> dịch nút Chat lên trên một chút khi ở chế độ Giáo viên */
+  body:not(.v22-student-mode) #v54ChatFab { bottom: 64px; }
+
+  #v54UnreadBadge {
+    display: none; min-width: 20px; height: 20px; padding: 0 6px;
+    border-radius: 999px; background: #ef4444; color: #fff;
+    font-size: 11px; font-weight: 900; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+  }
+  #v54UnreadBadge.show { display: inline-flex; }
+
+  /* 4. Cửa sổ Phòng Chat Trao Đổi Bài */
+  #v54ChatDrawer {
+    position: fixed; left: 16px; bottom: 72px; z-index: 225;
+    width: min(375px, calc(100vw - 24px)); height: min(510px, calc(100dvh - 104px));
+    background: #ffffff; border-radius: 22px; border: 2px solid #93c5fd;
+    box-shadow: 0 22px 55px rgba(15, 23, 42, 0.28);
+    display: none; flex-direction: column; overflow: hidden;
+  }
+  #v54ChatDrawer.v54-open { display: flex; }
+  body:not(.v22-student-mode) #v54ChatDrawer { bottom: 118px; }
+  .v54-chat-header {
+    padding: 12px 14px; color: #fff;
+    background: linear-gradient(120deg, #0284c7, #4f46e5);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .v54-chat-channels {
+    padding: 8px 10px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    display: flex; gap: 6px; overflow-x: auto; align-items: center;
+  }
+  .v54-ch-chip {
+    flex: none; padding: 5px 10px; border-radius: 999px;
+    border: 1.5px solid #cbd5e1; background: #ffffff; color: #334155;
+    font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .v54-ch-chip.active {
+    background: #2563eb; border-color: #2563eb; color: #ffffff;
+  }
+  .v54-chat-msgs {
+    flex: 1; overflow-y: auto; padding: 12px; background: #f1f5f9;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .v54-msg { max-width: 86%; display: flex; flex-direction: column; gap: 2px; }
+  .v54-msg.me { align-self: flex-end; align-items: flex-end; }
+  .v54-msg.other { align-self: flex-start; align-items: flex-start; }
+  .v54-msg-meta { font-size: 10px; font-weight: 800; color: #64748b; padding: 0 4px; }
+  .v54-msg-bubble {
+    padding: 8px 12px; border-radius: 16px; font-size: 12.5px; font-weight: 600;
+    line-height: 1.45; word-break: break-word; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  }
+  .v54-msg.me .v54-msg-bubble {
+    background: linear-gradient(135deg, #0284c7, #2563eb); color: #ffffff;
+    border-bottom-right-radius: 4px;
+  }
+  .v54-msg.other .v54-msg-bubble {
+    background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 4px;
+  }
+  .v54-msg.teacher .v54-msg-bubble {
+    background: #fef3c7; border-color: #fbbf24; color: #78350f;
+  }
+  .v54-quick-bar {
+    padding: 6px 10px; background: #ffffff; border-top: 1px solid #e2e8f0;
+    display: flex; gap: 5px; overflow-x: auto;
+  }
+  .v54-quick-chip {
+    flex: none; padding: 4px 8px; border-radius: 999px;
+    background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .v54-quick-chip:hover { background: #e0f2fe; }
+  .v54-chat-form {
+    padding: 8px 10px; background: #ffffff; border-top: 1px solid #e2e8f0;
+    display: flex; gap: 6px; align-items: center;
+  }
+  .v54-chat-form input {
+    flex: 1; min-width: 0; padding: 9px 12px; border-radius: 12px;
+    border: 1.5px solid #cbd5e1; font-size: 12.5px; font-weight: 600; outline: none;
+  }
+  .v54-chat-form input:focus { border-color: #2563eb; }
+  .v54-chat-form button {
+    flex: none; padding: 9px 13px; border-radius: 12px; border: 0;
+    background: #2563eb; color: #fff; font-size: 12px; font-weight: 900; cursor: pointer;
+  }
+  .v54-chat-form button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .v54-teacher-chat-bar {
+    padding: 6px 10px; background: #fefce8; border-bottom: 1px solid #fde68a;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    font-size: 11px; font-weight: 800; color: #854d0e;
+  }
+  .v54-teacher-chat-bar button {
+    padding: 4px 8px; border-radius: 8px; border: 1px solid #f59e0b;
+    background: #fff; color: #92400e; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  @media (max-width: 640px) {
+    #v54ChatFab { left: 10px; bottom: 12px; padding: 9px 12px; font-size: 11.5px; }
+    #v54ChatDrawer { left: 10px; right: 10px; width: auto; bottom: 62px; height: min(460px, calc(100dvh - 88px)); }
+  }
+</style>
+
+<!-- MODAL ĐỔI TÊN ĐỀ THI CHO GIÁO VIÊN -->
+<div id="v54RenameModal" role="dialog" aria-modal="true" aria-label="Đổi tên đề thi">
+  <div class="v54-rename-box">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <h3 class="text-base font-black text-slate-800">✏️ Đổi tên đề thi</h3>
+      <button type="button" id="v54RenameCloseBtn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">×</button>
+    </div>
+    <p class="text-xs text-slate-500 font-semibold mb-3">Nhập tên mới rõ ràng theo môn và học kì (VD: <em>Ôn tập Giữa kì 2 - KHTN 6</em>). Sau khi lưu, bấm <strong>🚀 Đẩy tự động lên GitHub</strong> để cập nhật cho học sinh.</p>
+    <input id="v54RenameInput" type="text" maxlength="120" placeholder="Nhập tên đề thi mới..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-300 text-sm font-bold text-slate-800 outline-none focus:border-amber-500">
+    <div class="flex gap-2 justify-end mt-4">
+      <button type="button" id="v54RenameCancelBtn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">Hủy</button>
+      <button type="button" id="v54RenameSaveBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow">💾 Lưu tên mới</button>
+    </div>
+  </div>
+</div>
+
+<!-- NÚT NỔI & CỬA SỔ PHÒNG CHAT TRAO ĐỔI BÀI -->
+<button type="button" id="v54ChatFab" title="Mở phòng chat trao đổi bài với các bạn cùng lớp">
+  <span>💬 Trao đổi bài</span>
+  <span id="v54FabOnlineCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] font-black">0 online</span>
+  <span id="v54UnreadBadge">0</span>
+</button>
+
+<div id="v54ChatDrawer" role="dialog" aria-label="Phòng chat trao đổi bài">
+  <div class="v54-chat-header">
+    <div>
+      <div class="font-black text-sm">💬 Trao đổi bài trực tuyến</div>
+      <div id="v54ChatSub" class="text-[11px] text-sky-100 font-semibold">Phòng chung cả lớp &amp; nhắn riêng 1-1</div>
+    </div>
+    <button type="button" id="v54ChatCloseBtn" class="w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 text-white font-black text-sm">×</button>
+  </div>
+  <div id="v54TeacherChatBar" class="v54-teacher-chat-bar hidden">
+    <span id="v54ChatLockStatus">🔓 Chat học sinh đang mở</span>
+    <div class="flex gap-1.5">
+      <button type="button" id="v54ToggleLockChatBtn">🔒 Khóa chat</button>
+      <button type="button" id="v54ClearChatBtn">🧹 Xóa lịch sử</button>
+    </div>
+  </div>
+  <div id="v54ChatChannels" class="v54-chat-channels"></div>
+  <div id="v54ChatMsgs" class="v54-chat-msgs"></div>
+  <div class="v54-quick-bar">
+    <button type="button" class="v54-quick-chip" data-q="Chào cậu! Cậu đang ôn môn nào thế? 👋">👋 Chào cậu</button>
+    <button type="button" class="v54-quick-chip" data-q="Câu này mình chưa rõ lắm, cậu giải thích giúp với! ❓">❓ Hỏi bài</button>
+    <button type="button" class="v54-quick-chip" data-q="À mình hiểu rồi, cảm ơn cậu nhiều nhé! 👍">👍 Hiểu rồi</button>
+    <button type="button" class="v54-quick-chip" data-q="Cùng cố gắng đạt điểm 10 nha! 🔥">🔥 Cố lên</button>
+  </div>
+  <form id="v54ChatForm" class="v54-chat-form">
+    <input id="v54ChatInput" type="text" maxlength="300" autocomplete="off" placeholder="Nhập tin nhắn trao đổi bài...">
+    <button type="submit" id="v54ChatSendBtn">Gửi</button>
+  </form>
+</div>
+
+<script id="v54-rename-live-chat-script">
+(function () {
+  'use strict';
+
+  const DB_NAME = 'quizExamLib';
+  const STORE_NAME = 'exams';
+  const ADMIN_PIN_KEY = 'thithu_teacher_admin_pin_v1';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const notify = (m, t) => typeof window.showToast === 'function' ? window.showToast(m, t || 'info') : alert(m);
+
+  /* ==================== 1. ĐỔI TÊN ĐỀ THI CHO GIÁO VIÊN ==================== */
+  let renameTargetId = '';
+
+  function openExamDB() {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => {
+        if (!r.result.objectStoreNames.contains(STORE_NAME)) r.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  async function dbGetAllExams() {
+    const db = await openExamDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  async function dbPutExam(rec) {
+    const db = await openExamDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(rec);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  async function openRenameModal(examId) {
+    if (document.body.classList.contains('v22-student-mode')) return;
+    try {
+      const all = (await dbGetAllExams()).sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+      let target = examId ? all.find(x => x.id === examId) : null;
+      if (!target && window.__v54CurrentExam && window.__v54CurrentExam.id) {
+        target = all.find(x => x.id === window.__v54CurrentExam.id);
+      }
+      if (!target && all.length) target = all[0];
+      if (!target) {
+        notify('Chưa có đề nào trong Kho đề để đổi tên. Hãy nạp đề trước!', 'warning');
+        return;
+      }
+      renameTargetId = target.id;
+      const inp = $('v54RenameInput');
+      if (inp) {
+        inp.value = String(target.name || '');
+        setTimeout(() => { inp.focus(); inp.select(); }, 40);
+      }
+      $('v54RenameModal')?.classList.add('v54-open');
+    } catch (err) {
+      notify('Không mở được dữ liệu đề: ' + (err.message || err), 'error');
+    }
+  }
+  window.v54OpenRenameModal = openRenameModal;
+
+  async function saveRenamedExam() {
+    const inp = $('v54RenameInput');
+    const newName = (inp ? inp.value : '').replace(/\s+/g, ' ').trim();
+    if (!newName) {
+      notify('Vui lòng nhập tên mới cho đề thi!', 'warning');
+      inp?.focus();
+      return;
+    }
+    try {
+      const all = await dbGetAllExams();
+      const rec = all.find(x => x.id === renameTargetId);
+      if (!rec) {
+        notify('Không tìm thấy đề cần đổi tên trong Kho đề!', 'error');
+        return;
+      }
+      const origCid = rec.sharedOriginalId || String(rec.id || '').replace(/^shared_netlify_/, '');
+      rec.name = newName;
+      rec.t = Date.now();
+      rec.sharedOriginalId = origCid;
+      // Đánh dấu là bản giáo viên đã chỉnh sửa để nút Đẩy tự động ưu tiên ghi đè đúng tên mới lên GitHub
+      rec.sharedSource = 'teacher-edited';
+      await dbPutExam(rec);
+
+      if (window.__v54CurrentExam && window.__v54CurrentExam.id === rec.id) {
+        window.__v54CurrentExam.name = newName;
+      }
+      if (typeof window.v54SyncCurExamName === 'function') window.v54SyncCurExamName(rec.id, newName);
+      $('v30Refresh')?.click();
+      $('v54RenameModal')?.classList.remove('v54-open');
+      notify(`Đã đổi tên đề thành "${newName}". Bấm "🚀 Đẩy tự động lên GitHub" để cập nhật cho học sinh!`, 'success');
+    } catch (err) {
+      notify('Không lưu được tên mới: ' + (err.message || err), 'error');
+    }
+  }
+
+  /* ==================== 2. GIÁM SÁT TRỰC TUYẾN & PHÒNG CHAT TRAO ĐỔI BÀI ==================== */
+  let liveState = {
+    online: [],
+    messages: [],
+    chatLocked: false,
+    needsScriptUpgrade: false,
+    connected: false
+  };
+  let activeChatChannel = 'all'; // 'all' hoặc username của bạn muốn nhắn riêng
+  let activeChatTargetName = 'Cả lớp';
+  let lastSeenMsgCount = 0;
+  let unreadCount = 0;
+  let lastSendAt = 0;
+  let livePollTimer = null;
+  let heartbeatTimer = null;
+
+  function getCloudUrl() {
+    return typeof window.v46GetCloudUrl === 'function' ? window.v46GetCloudUrl() : '';
+  }
+
+  function getIdentity() {
+    const isTeacher = !document.body.classList.contains('v22-student-mode') && (typeof window.v49IsTeacherAuthed !== 'function' || window.v49IsTeacherAuthed());
+    if (isTeacher) {
+      return {
+        role: 'teacher',
+        username: 'admin',
+        fullName: 'Giáo viên',
+        className: 'GV',
+        adminPin: (localStorage.getItem(ADMIN_PIN_KEY) || '009119').trim()
+      };
+    }
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    if (stu && stu.username) {
+      return {
+        role: 'student',
+        username: String(stu.username).trim().toLowerCase(),
+        password: String(stu.password || ''),
+        fullName: String(stu.name || stu.username).trim(),
+        className: String(stu.className || '').trim()
+      };
+    }
+    return null;
+  }
+
+  function getCurrentActivity() {
+    const modal = $('interactiveQuizModal');
+    const inExam = !!(modal && !modal.classList.contains('hidden')) && typeof quizState !== 'undefined' && quizState && quizState.activeSet;
+    if (!inExam) {
+      return { status: 'online', subject: '', examName: '', progress: '' };
+    }
+    const set = quizState.activeSet;
+    const total = Array.isArray(set.questions) ? set.questions.length : 0;
+    const curIdx = Number(quizState.currentIdx) || 0;
+    const answered = Array.isArray(quizState.userAnswers)
+      ? quizState.userAnswers.filter(a => a !== null && a !== undefined && a !== '' && a !== -1).length
+      : 0;
+    const curMeta = window.__v54CurrentExam || {};
+    const subjSel = $('v30Subject');
+    const subject = curMeta.subject || (subjSel && subjSel.value) || 'Tổng hợp';
+    const examName = (curMeta.name ? (curMeta.name + ' · ') : '') + (set.name || 'Bài thi');
+    const progress = total ? `Câu ${curIdx + 1}/${total} (đã làm ${answered}/${total})` : '';
+    return { status: 'in_exam', subject, examName, progress };
+  }
+
+  async function gasPost(payload) {
+    const url = getCloudUrl();
+    if (!url) return null;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return JSON.parse(await res.text());
+  }
+
+  async function gasGet(params) {
+    const url = getCloudUrl();
+    if (!url) return null;
+    const u = new URL(url);
+    Object.entries(params || {}).forEach(([k, v]) => u.searchParams.set(k, String(v)));
+    u.searchParams.set('t', String(Date.now()));
+    const res = await fetch(u.toString(), { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  }
+
+  function ensureLivePresenceCard() {
+    if ($('v54LivePresenceCard')) return;
+    const anchor = $('v30Library') || $('v25StudentHome') || $('examSetsCard');
+    if (!anchor || !anchor.parentElement) return;
+    const card = document.createElement('section');
+    card.id = 'v54LivePresenceCard';
+    card.innerHTML = `
+      <div class="v54-live-head">
+        <div class="flex items-center gap-2">
+          <span class="v54-live-dot"></span>
+          <h3 class="text-sm font-black text-sky-950 m-0">Trực tuyến &amp; Đang làm bài</h3>
+          <span id="v54LiveCountPill" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">0 đang học</span>
+          <span id="v54ExamCountPill" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-black hidden">0 đang thi</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="v54OpenChatFromCardBtn" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black transition">💬 Phòng trao đổi</button>
+          <button type="button" id="v54RefreshLiveBtn" class="px-2.5 py-1.5 rounded-xl bg-white border border-sky-200 hover:bg-sky-50 text-sky-700 text-[11px] font-extrabold transition" title="Cập nhật danh sách ngay">↻</button>
+        </div>
+      </div>
+      <div id="v54LiveBody" class="text-xs text-slate-500 font-semibold">Đang kiểm tra trạng thái trực tuyến…</div>
+    `;
+    anchor.parentElement.insertBefore(card, anchor);
+    $('v54OpenChatFromCardBtn')?.addEventListener('click', () => openChatDrawer('all', 'Cả lớp'));
+    $('v54RefreshLiveBtn')?.addEventListener('click', () => {
+      sendHeartbeat();
+      pollLiveState(true);
+    });
+  }
+
+  function renderLivePresenceUI() {
+    ensureLivePresenceCard();
+    const body = $('v54LiveBody');
+    const cntPill = $('v54LiveCountPill');
+    const exPill = $('v54ExamCountPill');
+    const fabCnt = $('v54FabOnlineCount');
+    if (!body) return;
+
+    const url = getCloudUrl();
+    if (!url) {
+      if (cntPill) cntPill.textContent = 'Chưa kết nối';
+      if (fabCnt) fabCnt.textContent = 'Offline';
+      body.innerHTML = '<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-bold">ℹ️ Chưa gắn link Google Apps Script (Google Sheets). Giáo viên hãy kết nối Google Sheets ở mục <b>Kết nối Google Sheets</b> để bật danh sách đang thi trực tuyến và phòng chat trao đổi bài.</div>';
+      return;
+    }
+
+    if (liveState.needsScriptUpgrade) {
+      if (cntPill) cntPill.textContent = 'Cần cập nhật Script';
+      if (fabCnt) fabCnt.textContent = 'Cập nhật';
+      body.innerHTML = '<div class="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-xl p-2.5 font-bold">⚠️ Google Apps Script hiện tại là bản cũ chưa hỗ trợ Trực tuyến &amp; Chat. Giáo viên hãy bấm <b>Sao chép mã Apps Script</b> ở mục <i>Kết nối Google Sheets</i>, dán đè vào Apps Script rồi bấm <b>Triển khai → Quản lý triển khai → Phiên bản mới</b>!</div>';
+      return;
+    }
+
+    const me = getIdentity();
+    const list = Array.isArray(liveState.online) ? liveState.online : [];
+    const studentsOnline = list.filter(u => u.role !== 'teacher');
+    const inExamList = studentsOnline.filter(u => u.status === 'in_exam');
+
+    if (cntPill) cntPill.textContent = `${list.length} trực tuyến`;
+    if (fabCnt) fabCnt.textContent = `${list.length} online`;
+    if (exPill) {
+      exPill.textContent = `📝 ${inExamList.length} đang thi`;
+      exPill.classList.toggle('hidden', inExamList.length === 0);
+    }
+
+    if (!list.length) {
+      body.innerHTML = '<div class="text-xs text-slate-500 py-1">Hiện chưa có bạn nào khác trực tuyến. Khi có bạn đăng nhập hoặc vào làm bài, danh sách sẽ hiện ngay tại đây!</div>';
+      return;
+    }
+
+    body.innerHTML = `<div class="v54-live-grid">${list.map(u => {
+      const isMe = me && me.username === u.username;
+      const isTeacher = u.role === 'teacher';
+      const isInExam = u.status === 'in_exam';
+      const initial = (u.fullName || u.username || '?').trim().charAt(0).toUpperCase();
+      const clsStr = u.className ? ` · ${esc(u.className)}` : '';
+      const statusHtml = isTeacher
+        ? `<div class="text-[11px] font-extrabold text-violet-700">👩‍🏫 Giáo viên đang trực tuyến</div>`
+        : isInExam
+          ? `<div class="text-[11px] font-extrabold text-rose-600">📝 Đang thi: ${esc(u.subject || 'Trắc nghiệm')}</div>
+             <div class="text-[10px] text-slate-500 font-semibold truncate" title="${esc(u.examName || '')}">${esc(u.examName || '')}${u.progress ? ' · ' + esc(u.progress) : ''}</div>`
+          : `<div class="text-[11px] font-extrabold text-emerald-700">🟢 Đang ôn bài ở sảnh</div>`;
+      const canDm = me && !isMe;
+      return `
+        <div class="v54-user-pill ${isInExam ? 'in-exam' : ''} ${isTeacher ? 'is-teacher' : ''}">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <div class="v54-user-avatar">${esc(initial)}</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-black text-slate-800 truncate">${esc(u.fullName || u.username)}${clsStr}${isMe ? ' <span class="text-sky-600">(Bạn)</span>' : ''}</div>
+              ${statusHtml}
+            </div>
+          </div>
+          ${canDm ? `<button type="button" class="v54-dm-btn" data-dm-user="${esc(u.username)}" data-dm-name="${esc(u.fullName || u.username)}">💬 Nhắn</button>` : ''}
+        </div>
+      `;
+    }).join('')}</div>`;
+
+    body.querySelectorAll('button[data-dm-user]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openChatDrawer(btn.getAttribute('data-dm-user'), btn.getAttribute('data-dm-name'));
+      });
+    });
+  }
+
+  function renderChatUI() {
+    const chBox = $('v54ChatChannels');
+    const msgBox = $('v54ChatMsgs');
+    const subEl = $('v54ChatSub');
+    const tBar = $('v54TeacherChatBar');
+    const lockTxt = $('v54ChatLockStatus');
+    const lockBtn = $('v54ToggleLockChatBtn');
+    const inp = $('v54ChatInput');
+    const sendBtn = $('v54ChatSendBtn');
+    if (!chBox || !msgBox) return;
+
+    const me = getIdentity();
+    const isTeacher = !!(me && me.role === 'teacher');
+
+    if (tBar) tBar.classList.toggle('hidden', !isTeacher);
+    if (lockTxt) lockTxt.textContent = liveState.chatLocked ? '🔒 Đang khóa chat học sinh' : '🔓 Chat học sinh đang mở';
+    if (lockBtn) lockBtn.textContent = liveState.chatLocked ? '🔓 Mở lại chat' : '🔒 Khóa chat HS';
+
+    // Danh sách kênh: Phòng chung + các bạn đang online + các bạn từng nhắn riêng
+    const dmContacts = new Map();
+    (liveState.online || []).forEach(u => {
+      if (!me || u.username !== me.username) dmContacts.set(u.username, { name: u.fullName || u.username, online: true, inExam: u.status === 'in_exam' });
+    });
+    (liveState.messages || []).forEach(m => {
+      if (m.toUser && m.toUser !== 'all' && me) {
+        const peerUser = m.fromUser === me.username ? m.toUser : m.fromUser;
+        const peerName = m.fromUser === me.username ? (m.toName || m.toUser) : (m.fromName || m.fromUser);
+        if (peerUser && peerUser !== me.username && !dmContacts.has(peerUser)) {
+          dmContacts.set(peerUser, { name: peerName, online: false, inExam: false });
+        }
+      }
+    });
+    if (activeChatChannel !== 'all' && !dmContacts.has(activeChatChannel)) {
+      dmContacts.set(activeChatChannel, { name: activeChatTargetName || activeChatChannel, online: false, inExam: false });
+    }
+
+    const chips = [
+      `<button type="button" class="v54-ch-chip ${activeChatChannel === 'all' ? 'active' : ''}" data-ch="all" data-ch-name="Cả lớp">🏫 Phòng chung</button>`
+    ];
+    dmContacts.forEach((info, uname) => {
+      const dot = info.online ? (info.inExam ? '📝 ' : '🟢 ') : '⚪ ';
+      chips.push(`<button type="button" class="v54-ch-chip ${activeChatChannel === uname ? 'active' : ''}" data-ch="${esc(uname)}" data-ch-name="${esc(info.name)}">${dot}${esc(info.name)}</button>`);
+    });
+    chBox.innerHTML = chips.join('');
+    chBox.querySelectorAll('.v54-ch-chip').forEach(b => {
+      b.addEventListener('click', () => {
+        activeChatChannel = b.getAttribute('data-ch') || 'all';
+        activeChatTargetName = b.getAttribute('data-ch-name') || 'Cả lớp';
+        renderChatUI();
+      });
+    });
+
+    if (subEl) {
+      subEl.textContent = activeChatChannel === 'all'
+        ? 'Đang ở: 🏫 Phòng trao đổi chung cả lớp (tự ẩn khi vào làm bài thi)'
+        : `Đang nhắn riêng 1-1 với: ${activeChatTargetName}`;
+    }
+
+    if (!getCloudUrl()) {
+      msgBox.innerHTML = '<div class="text-xs text-slate-500 text-center my-auto px-3">Chưa kết nối Google Sheets. Giáo viên hãy cấu hình link Google Apps Script để bật phòng chat!</div>';
+      if (inp) inp.disabled = true;
+      if (sendBtn) sendBtn.disabled = true;
+      return;
+    }
+
+    if (liveState.needsScriptUpgrade) {
+      msgBox.innerHTML = '<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 font-bold text-center my-auto">⚠️ Cần cập nhật Google Apps Script lên phiên bản 5.4 (bấm Sao chép mã Apps Script → Triển khai phiên bản mới) để dùng tính năng Chat!</div>';
+      if (inp) inp.disabled = true;
+      if (sendBtn) sendBtn.disabled = true;
+      return;
+    }
+
+    const lockedForMe = liveState.chatLocked && !isTeacher;
+    if (inp) {
+      inp.disabled = !me || lockedForMe;
+      inp.placeholder = !me
+        ? 'Đăng nhập để nhắn tin trao đổi bài...'
+        : lockedForMe
+          ? '🔒 Giáo viên đang tạm khóa chat trong giờ kiểm tra'
+          : (activeChatChannel === 'all' ? 'Nhắn vào phòng chung cả lớp...' : `Nhắn riêng cho ${activeChatTargetName}...`);
+    }
+    if (sendBtn) sendBtn.disabled = !me || lockedForMe;
+
+    const filtered = (liveState.messages || []).filter(m => {
+      if (activeChatChannel === 'all') return !m.toUser || m.toUser === 'all';
+      if (!me) return false;
+      return (m.fromUser === me.username && m.toUser === activeChatChannel) ||
+             (m.fromUser === activeChatChannel && m.toUser === me.username) ||
+             (isTeacher && (m.fromUser === activeChatChannel || m.toUser === activeChatChannel));
+    });
+
+    const shouldStickBottom = (msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight) < 80;
+    if (!filtered.length) {
+      msgBox.innerHTML = `<div class="text-xs text-slate-400 font-semibold text-center my-auto px-4">${activeChatChannel === 'all' ? 'Chưa có tin nhắn nào. Hãy gửi lời chào hoặc hỏi bài các bạn cùng lớp nhé! ✨' : 'Chưa có tin nhắn riêng với ' + esc(activeChatTargetName) + '. Gửi lời chào ngay nào!'}</div>`;
+    } else {
+      msgBox.innerHTML = filtered.map(m => {
+        const isMine = me && m.fromUser === me.username;
+        const tStr = m.time ? new Date(m.time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+        const roleTag = m.role === 'teacher' ? '👩‍🏫 ' : '';
+        const clsTag = m.fromClass && m.role !== 'teacher' ? ` (${esc(m.fromClass)})` : '';
+        const privNote = (m.toUser && m.toUser !== 'all' && isTeacher && !isMine) ? ` → ${esc(m.toName || m.toUser)}` : '';
+        return `
+          <div class="v54-msg ${isMine ? 'me' : 'other'} ${m.role === 'teacher' ? 'teacher' : ''}">
+            <div class="v54-msg-meta">${roleTag}${esc(m.fromName || m.fromUser)}${clsTag}${privNote} · ${tStr}</div>
+            <div class="v54-msg-bubble">${esc(m.text)}</div>
+          </div>
+        `;
+      }).join('');
+      if (shouldStickBottom) msgBox.scrollTop = msgBox.scrollHeight;
+    }
+  }
+
+  function updateUnreadBadge() {
+    const badge = $('v54UnreadBadge');
+    if (!badge) return;
+    badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+    badge.classList.toggle('show', unreadCount > 0);
+  }
+
+  function openChatDrawer(channel, targetName) {
+    if (channel) {
+      activeChatChannel = channel;
+      activeChatTargetName = targetName || (channel === 'all' ? 'Cả lớp' : channel);
+    }
+    const drawer = $('v54ChatDrawer');
+    if (!drawer) return;
+    drawer.classList.add('v54-open');
+    unreadCount = 0;
+    updateUnreadBadge();
+    renderChatUI();
+    pollLiveState(true);
+    setTimeout(() => $('v54ChatInput')?.focus(), 80);
+  }
+
+  async function sendHeartbeat() {
+    const url = getCloudUrl();
+    const me = getIdentity();
+    if (!url || !me) return;
+    const act = getCurrentActivity();
+    try {
+      const resp = await gasPost({
+        action: 'heartbeat',
+        username: me.username,
+        fullName: me.fullName,
+        className: me.className,
+        role: me.role,
+        status: act.status,
+        subject: act.subject,
+        examName: act.examName,
+        progress: act.progress
+      });
+      if (resp && resp.ok && Array.isArray(resp.online)) {
+        liveState.online = resp.online;
+        liveState.chatLocked = !!resp.chatLocked;
+        liveState.needsScriptUpgrade = false;
+        liveState.connected = true;
+        renderLivePresenceUI();
+      }
+    } catch (_) {}
+  }
+
+  function sendLeaveBeacon() {
+    const url = getCloudUrl();
+    const me = getIdentity();
+    if (!url || !me) return;
+    try {
+      const blob = new Blob([JSON.stringify({ action: 'leave', username: me.username })], { type: 'text/plain;charset=utf-8' });
+      if (navigator.sendBeacon) navigator.sendBeacon(url, blob);
+    } catch (_) {}
+  }
+
+  let isPollingLive = false;
+  async function pollLiveState(force) {
+    const url = getCloudUrl();
+    if (!url || isPollingLive) return;
+    if (document.hidden && !force) return;
+    const me = getIdentity();
+    isPollingLive = true;
+    try {
+      const data = await gasGet({
+        action: 'liveState',
+        username: me ? me.username : '',
+        role: me ? me.role : 'student'
+      });
+      if (data && data.ok && Array.isArray(data.online) && Array.isArray(data.messages)) {
+        const prevLen = lastSeenMsgCount;
+        liveState.online = data.online;
+        liveState.messages = data.messages;
+        liveState.chatLocked = !!data.chatLocked;
+        liveState.needsScriptUpgrade = false;
+        liveState.connected = true;
+
+        const drawerOpen = $('v54ChatDrawer')?.classList.contains('v54-open');
+        if (prevLen > 0 && data.messages.length > prevLen && !drawerOpen) {
+          const newOnes = data.messages.slice(prevLen).filter(m => !me || m.fromUser !== me.username);
+          if (newOnes.length) {
+            unreadCount += newOnes.length;
+            updateUnreadBadge();
+          }
+        }
+        lastSeenMsgCount = data.messages.length;
+        renderLivePresenceUI();
+        if (drawerOpen) renderChatUI();
+      } else if (data && data.ok && !Array.isArray(data.online)) {
+        liveState.needsScriptUpgrade = true;
+        renderLivePresenceUI();
+        if ($('v54ChatDrawer')?.classList.contains('v54-open')) renderChatUI();
+      }
+    } catch (_) {
+    } finally {
+      isPollingLive = false;
+    }
+  }
+
+  async function handleSendChat(e) {
+    if (e) e.preventDefault();
+    const inp = $('v54ChatInput');
+    const sendBtn = $('v54ChatSendBtn');
+    const text = (inp ? inp.value : '').replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    const me = getIdentity();
+    if (!me) {
+      notify('Vui lòng đăng nhập để nhắn tin trao đổi bài!', 'warning');
+      return;
+    }
+    if (Date.now() - lastSendAt < 1800) {
+      notify('Đợi 1 chút rồi hãy gửi tin tiếp nhé!', 'warning');
+      return;
+    }
+    lastSendAt = Date.now();
+    if (sendBtn) sendBtn.disabled = true;
+    try {
+      const resp = await gasPost({
+        action: 'sendChat',
+        role: me.role,
+        username: me.username,
+        password: me.password || '',
+        adminPin: me.adminPin || '',
+        fullName: me.fullName,
+        className: me.className,
+        toUser: activeChatChannel,
+        toName: activeChatTargetName,
+        text
+      });
+      if (!resp || !resp.ok) {
+        notify((resp && resp.error) || 'Không gửi được tin nhắn!', 'warning');
+        return;
+      }
+      if (inp) inp.value = '';
+      if (resp.message) {
+        liveState.messages = [...(liveState.messages || []), resp.message].slice(-70);
+        lastSeenMsgCount = liveState.messages.length;
+        renderChatUI();
+        const msgBox = $('v54ChatMsgs');
+        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+      }
+      setTimeout(() => pollLiveState(true), 600);
+    } catch (err) {
+      notify('Lỗi mạng khi gửi tin nhắn: ' + (err.message || err), 'error');
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      inp?.focus();
+    }
+  }
+
+  function installExamPresenceHooks() {
+    if (typeof window.launchExamSet === 'function' && !window.launchExamSet.__v54) {
+      const orig = window.launchExamSet;
+      const wrapped = function () {
+        const res = orig.apply(this, arguments);
+        setTimeout(sendHeartbeat, 250);
+        return res;
+      };
+      wrapped.__v54 = true;
+      window.launchExamSet = wrapped;
+    }
+    ['selectQuizOption', 'jumpToQuizQuestion', 'navQuiz'].forEach(fnName => {
+      if (typeof window[fnName] === 'function' && !window[fnName].__v54) {
+        const orig = window[fnName];
+        let throttle = 0;
+        const wrapped = function () {
+          const res = orig.apply(this, arguments);
+          if (Date.now() - throttle > 6000) {
+            throttle = Date.now();
+            setTimeout(sendHeartbeat, 200);
+          }
+          return res;
+        };
+        wrapped.__v54 = true;
+        window[fnName] = wrapped;
+      }
+    });
+    const modal = $('interactiveQuizModal');
+    if (modal && !modal.dataset.v54Obs) {
+      modal.dataset.v54Obs = '1';
+      new MutationObserver(() => setTimeout(sendHeartbeat, 250)).observe(modal, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+
+  function bindV54Events() {
+    $('v54RenameCloseBtn')?.addEventListener('click', () => $('v54RenameModal')?.classList.remove('v54-open'));
+    $('v54RenameCancelBtn')?.addEventListener('click', () => $('v54RenameModal')?.classList.remove('v54-open'));
+    $('v54RenameSaveBtn')?.addEventListener('click', saveRenamedExam);
+    $('v54RenameInput')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); saveRenamedExam(); }
+      if (e.key === 'Escape') $('v54RenameModal')?.classList.remove('v54-open');
+    });
+
+    $('v54ChatFab')?.addEventListener('click', () => {
+      const d = $('v54ChatDrawer');
+      if (d && d.classList.contains('v54-open')) d.classList.remove('v54-open');
+      else openChatDrawer();
+    });
+    $('v54ChatCloseBtn')?.addEventListener('click', () => $('v54ChatDrawer')?.classList.remove('v54-open'));
+    $('v54ChatForm')?.addEventListener('submit', handleSendChat);
+    document.querySelectorAll('.v54-quick-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const inp = $('v54ChatInput');
+        if (!inp || inp.disabled) return;
+        inp.value = btn.getAttribute('data-q') || '';
+        inp.focus();
+      });
+    });
+
+    $('v54ToggleLockChatBtn')?.addEventListener('click', async () => {
+      const me = getIdentity();
+      if (!me || me.role !== 'teacher') return;
+      try {
+        const nextLock = !liveState.chatLocked;
+        const resp = await gasPost({ action: 'setChatLock', adminPin: me.adminPin, locked: nextLock });
+        if (resp && resp.ok) {
+          liveState.chatLocked = !!resp.chatLocked;
+          renderChatUI();
+          notify(liveState.chatLocked ? '🔒 Đã tạm khóa phòng chat học sinh!' : '🔓 Đã mở lại phòng chat cho học sinh!', 'success');
+        } else {
+          notify((resp && resp.error) || 'Không đổi được trạng thái chat!', 'error');
+        }
+      } catch (err) {
+        notify('Lỗi kết nối Apps Script: ' + (err.message || err), 'error');
+      }
+    });
+
+    $('v54ClearChatBtn')?.addEventListener('click', async () => {
+      const me = getIdentity();
+      if (!me || me.role !== 'teacher') return;
+      if (!confirm('Xóa toàn bộ lịch sử tin nhắn trong phòng chat?')) return;
+      try {
+        const resp = await gasPost({ action: 'clearChat', adminPin: me.adminPin });
+        if (resp && resp.ok) {
+          liveState.messages = [];
+          lastSeenMsgCount = 0;
+          renderChatUI();
+          notify('Đã xóa sạch lịch sử phòng chat.', 'success');
+        }
+      } catch (err) {
+        notify('Không xóa được lịch sử chat: ' + (err.message || err), 'error');
+      }
+    });
+
+    window.addEventListener('pagehide', sendLeaveBeacon);
+    window.addEventListener('beforeunload', sendLeaveBeacon);
+    window.addEventListener('thithu:cloud-url-updated', () => {
+      sendHeartbeat();
+      pollLiveState(true);
+    });
+    window.addEventListener('thithu:session-changed', () => {
+      setTimeout(() => { sendHeartbeat(); pollLiveState(true); }, 300);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        sendHeartbeat();
+        pollLiveState(true);
+      }
+    });
+  }
+
+  function bootV54() {
+    bindV54Events();
+    ensureLivePresenceCard();
+    renderLivePresenceUI();
+    installExamPresenceHooks();
+
+    // Quan sát DOM để gắn thẻ Live Presence ngay khi v30Library được tạo
+    const mo = new MutationObserver(() => {
+      if (!$('v54LivePresenceCard') && ($('v30Library') || $('v25StudentHome'))) {
+        ensureLivePresenceCard();
+        renderLivePresenceUI();
+      }
+      installExamPresenceHooks();
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+
+    setTimeout(() => { sendHeartbeat(); pollLiveState(true); }, 1200);
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(sendHeartbeat, 18000);
+    clearInterval(livePollTimer);
+    livePollTimer = setInterval(() => {
+      const drawerOpen = $('v54ChatDrawer')?.classList.contains('v54-open');
+      // Khi đang mở phòng chat thì làm mới nhanh hơn (6 giây), khi đóng thì 14 giây cho nhẹ máy
+      pollLiveState(drawerOpen);
+    }, 7000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(bootV54, 300));
+  else setTimeout(bootV54, 300);
+})();
+</script>
+
 </body>
 </html>
