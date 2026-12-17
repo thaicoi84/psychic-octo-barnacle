@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="5.4-k12-rename-autosync-live-chat">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="5.5-k12-teacher-sync-visible-bank">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -3662,7 +3662,8 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
     const qs = window.__qs || parsedQuestions; if (!qs || !qs.length) return;
     const isFreshUpload = !!pendingName;
     if (pendingName || !cur) { cur = { id: 'e' + Date.now(), name: pendingName || 'Đề dán ' + fmtT(Date.now()) }; pendingName = null; }
-    const rec = { id: cur.id, name: cur.name, t: Date.now(), n: qs.length, questions: JSON.parse(JSON.stringify(qs)) };
+    const origId = (cur && cur.sharedOriginalId) ? cur.sharedOriginalId : String(cur.id || '').replace(/^shared_netlify_/, '');
+    const rec = { id: cur.id, name: cur.name, t: Date.now(), n: qs.length, sharedOriginalId: origId, questions: JSON.parse(JSON.stringify(qs)) };
     window.__v54CurrentExam = { id: cur.id, name: cur.name, n: qs.length };
     try {
       await dbPut(rec);
@@ -3688,7 +3689,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
 
   async function libOpen(id) {
     const e = (await dbAll()).find(x => x.id === id); if (!e) return;
-    cur = { id: e.id, name: e.name }; pendingName = null;
+    cur = { id: e.id, name: e.name, sharedOriginalId: e.sharedOriginalId || String(e.id || '').replace(/^shared_netlify_/, '') }; pendingName = null;
     window.__v54CurrentExam = { id: e.id, name: e.name, subject: e.subject || '', n: e.n || (e.questions ? e.questions.length : 0) };
     window.__qs = parsedQuestions = e.questions; setRaw(e.questions);
     renderQuestions(); generateExamSets(); updateExportOutput(); report(e.questions);
@@ -3723,6 +3724,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
   libBtn.onclick = () => { libPanel.classList.toggle('hidden'); libRefresh(); };
   libList.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) libOpen(b.dataset.open); if (b.dataset.ren && typeof window.v54OpenRenameModal === 'function') window.v54OpenRenameModal(b.dataset.ren); if (b.dataset.del) libDelete(b.dataset.del); });
   window.v54SyncCurExamName = (id, newName) => { if (cur && cur.id === id) cur.name = newName; libRefresh(); };
+  window.v54LibRefresh = libRefresh;
   libClear.onclick = async () => { if (confirm('Xóa TẤT CẢ đề trong kho? Không thể khôi phục.')) { await dbClear(); cur = null; libRefresh(); } };
   libRefresh();
 
@@ -4992,6 +4994,8 @@ async function deleteExam(e){
 
 function render(){
   const sel=$('v30Subject'),list=$('v30List');if(!sel||!list)return;
+  const headH3=document.querySelector('#v30Head h3');
+  if(headH3)headH3.textContent='📚 Kho đề ('+exams.length+' đề)';
   const items=exams.map(e=>({e,s:subjectOf(e)}));
   const subs=[...new Set(items.map(x=>x.s))].sort((a,b)=>a.localeCompare(b,'vi'));
   const prev=sel.value;
@@ -5009,7 +5013,7 @@ function render(){
   }
   const latestTime = shown.length ? Math.max(...shown.map(x => Number(x.e.t) || 0)) : 0;
   shown.forEach(({e,s}, idx)=>{
-    const row=document.createElement('div');row.className='v30-doc';
+    const row=document.createElement('div');row.className='v30-doc';row.dataset.examId=String(e.id||'');
     const info=document.createElement('div');info.className='info';
     const t=document.createElement('strong');t.textContent=e.name;
     const isFresh = (idx === 0 && latestTime > 0 && (Date.now() - Number(e.t || 0)) < 1000 * 60 * 60 * 72);
@@ -5062,7 +5066,7 @@ function ensure(){
   $('v30Close').addEventListener('click',()=>$('v30Bubble').classList.add('v30-hide'));
   $('v30Change').addEventListener('click',showPicker);
   $('v30Toggle').addEventListener('click',()=>setCollapsed(!$('v30Body').classList.contains('v30-hide')));
-  setCollapsed(true); // Kho đề mặc định thu gọn khi mở phần mềm.
+  setCollapsed(false); // Tự động mở rộng Kho đề để Giáo viên & Học sinh thấy ngay tất cả các đề.
   const lb=Array.from(document.querySelectorAll('body > button')).find(b=>/^\s*Kho đề/.test(b.textContent));
   if(lb){lb.id='v30LibBtn';if(lb.nextElementSibling)lb.nextElementSibling.classList.add('v30-libpanel')}
   box.querySelectorAll('.v30-char').forEach(b=>b.addEventListener('click',()=>setCharacter(b.dataset.gender,true)));
@@ -6141,6 +6145,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
       const sig=signature(pack),now=await allExams(),prev=now.filter(e=>e&&e.sharedSource===SOURCE);
       if(!force&&localStorage.getItem(SIG_KEY)===sig&&prev.length===valid.length){
+        const r0=$('v30Refresh');if(r0)r0.click();
+        if(typeof window.v54LibRefresh==='function')window.v54LibRefresh();
         const m='Đã có '+valid.length+' đề mới nhất trên thiết bị này. Không có bản cập nhật mới.';
         setStatus(m,false);if(!silent)notify(m,'success');return;
       }
@@ -6166,6 +6172,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const newlyAddedExams=incoming.filter(e=>!prevIds.has(String(e.sharedOriginalId||'')));
       await replaceShared(incoming);writeMap(map);writeGradeMap(gMap);localStorage.setItem(SIG_KEY,sig);
       const refresh=$('v30Refresh');if(refresh)refresh.click();
+      if(typeof window.v54LibRefresh==='function')window.v54LibRefresh();
+      const v30BodyEl=$('v30Body'), v30ToggleEl=$('v30Toggle');
+      if(v30BodyEl){v30BodyEl.classList.remove('v30-hide');}
+      if(v30ToggleEl){v30ToggleEl.textContent='▲ Thu gọn';}
 
       // Tự động nạp đề MỚI NHẤT vào tài khoản học sinh khi giáo viên vừa up đề mới (hoặc khi học sinh chưa mở đề nào)
       const isStudentMode=document.body.classList.contains('v22-student-mode');
@@ -6218,7 +6228,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           '<button id="v361ExportBtn" type="button">⬇ Tải file exam-bank.json (Thủ công)</button>'+
         '</div>'+
         '<div id="v361TeacherStatus" role="status">Sẵn sàng phát hành kho đề cho học sinh.</div>';
-      const head=$('v30Head');if(head)head.insertAdjacentElement('afterend',p);else lib.prepend(p);
+      // Đặt danh sách đề (#v30Body) ngay đầu thẻ Kho đề để Giáo viên đăng nhập máy nào cũng thấy ngay toàn bộ đề, bảng Phát hành & Google Sheets nằm ngay bên dưới
+      const v30BodyAnchor=$('v30Body');
+      if(v30BodyAnchor){
+        v30BodyAnchor.classList.remove('v30-hide');
+        if($('v30Toggle'))$('v30Toggle').textContent='▲ Thu gọn';
+        v30BodyAnchor.insertAdjacentElement('afterend',p);
+      }else{
+        const head=$('v30Head');if(head)head.insertAdjacentElement('afterend',p);else lib.prepend(p);
+      }
       $('v53PublishBtn').addEventListener('click',()=>publishToGithub(false));
       $('v54RenameCurrentBtn')?.addEventListener('click',()=>{
         const curId=(window.__v54CurrentExam&&window.__v54CurrentExam.id)||'';
@@ -6229,7 +6247,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         autoPubChk.checked=localStorage.getItem('thithu_auto_publish_upload_v1')==='1';
         autoPubChk.addEventListener('change',()=>{try{localStorage.setItem('thithu_auto_publish_upload_v1',autoPubChk.checked?'1':'0');}catch(_){}});
       }
-      $('v53PullToEditBtn').addEventListener('click',()=>syncBank(false,true));
+      $('v53PullToEditBtn').addEventListener('click',async ()=>{
+        await syncBank(false,true);
+        const b=$('v30Body'), t=$('v30Toggle');
+        if(b)b.classList.remove('v30-hide');
+        if(t)t.textContent='▲ Thu gọn';
+        $('v30Library')?.scrollIntoView({behavior:'smooth',block:'start'});
+      });
       $('v361ExportBtn').addEventListener('click',exportBank);
       checkPublishHealth(false);
     }
@@ -6771,16 +6795,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       }
     }
 
-    // Trong chế độ học sinh, tự động mở rộng Kho đề để các em thấy ngay Khối lớp & Đề thi
-    if (isStudent) {
-      setTimeout(() => {
-        const body = $('v30Body');
-        const toggle = $('v30Toggle');
-        if (body) body.classList.remove('v30-hide');
-        if (toggle) toggle.textContent = '▲ Thu gọn';
-        renderV40GradeFilter();
-      }, 150);
-    }
+    // Luôn tự động mở rộng Kho đề ở cả chế độ Học sinh và Giáo viên để thấy ngay Khối lớp & Danh sách đề
+    setTimeout(() => {
+      const body = $('v30Body');
+      const toggle = $('v30Toggle');
+      if (body) body.classList.remove('v30-hide');
+      if (toggle) toggle.textContent = '▲ Thu gọn';
+      renderV40GradeFilter();
+    }, 150);
   };
 
   function checkUrlRoleParam() {
@@ -7113,7 +7135,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     rows.forEach(row => {
       const titleEl = row.querySelector('strong');
       const title = titleEl ? titleEl.textContent.trim() : '';
-      const matchedExam = allExams.find(e => e.name === title);
+      const rowId = row.dataset ? row.dataset.examId : '';
+      const matchedExam = (rowId && allExams.find(e => String(e.id) === String(rowId))) || allExams.find(e => e.name === title);
       if (!matchedExam) return;
 
       const grade = map[matchedExam.id] || matchedExam.grade || 'Chưa phân khối';
@@ -11360,9 +11383,16 @@ function doPost(e) {
           else document.body.classList.remove('v22-student-mode');
           ensureTeacherLogoutButton();
           if (typeof showToast === 'function') showToast('Chào mừng Giáo viên (admin) đăng nhập thành công!', 'success');
+          // Tự động đồng bộ kho đề chung trên web về máy hiện tại + mở rộng danh sách Kho đề + làm mới nút Kho đề góc trái
+          const b0 = $('v30Body'), t0 = $('v30Toggle');
+          if (b0) b0.classList.remove('v30-hide');
+          if (t0) t0.textContent = '▲ Thu gọn';
+          if (typeof window.v54SyncBankNow === 'function') window.v54SyncBankNow(true, true);
+          if (typeof window.v54LibRefresh === 'function') setTimeout(() => window.v54LibRefresh(), 350);
+          window.dispatchEvent(new CustomEvent('thithu:session-changed'));
           // Tự động tải danh sách tài khoản học sinh nếu đã nối Google Sheets
           const refBtn = $('v48RefreshAccBtn');
-          if (refBtn) setTimeout(() => refBtn.click(), 250);
+          if (refBtn) setTimeout(() => refBtn.click(), 500);
           return;
         }
 
@@ -11427,6 +11457,11 @@ function doPost(e) {
       else document.body.classList.remove('v22-student-mode');
       const pinInp = $('v48AdminPinInput');
       if (pinInp && !pinInp.value) pinInp.value = TEACHER_PASS;
+      const b0 = $('v30Body'), t0 = $('v30Toggle');
+      if (b0) b0.classList.remove('v30-hide');
+      if (t0) t0.textContent = '▲ Thu gọn';
+      if (typeof window.v54SyncBankNow === 'function') setTimeout(() => window.v54SyncBankNow(true, false), 150);
+      if (typeof window.v54LibRefresh === 'function') setTimeout(() => window.v54LibRefresh(), 400);
       return;
     }
 
