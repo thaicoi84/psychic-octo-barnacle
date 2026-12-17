@@ -144,6 +144,9 @@ function mergePacks(incomingPack, remotePack, mergeWithRemote, deletedIds) {
     addedCount = mergedList.length;
   }
 
+  // Luôn sắp xếp đề mới nhất lên đầu để học sinh tự động nhận và mở ngay đề mới nhất
+  mergedList.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+
   // Giữ nguyên link Bảng xếp hạng Google Sheets & danh sách tài khoản học sinh nếu trên máy hiện tại đang trống
   const lbUrl = (typeof incomingPack.leaderboardUrl === 'string' && incomingPack.leaderboardUrl.trim())
     ? incomingPack.leaderboardUrl.trim()
