@@ -12433,3 +12433,452 @@ function doPost(e) {
 
 </body>
 </html>
+<!-- ===== V5.8: TỐI ƯU HIỆU NĂNG - CẬP NHẬT ĐỀ THỦ CÔNG (THAY THẾ ĐỀ CŨ) - GIÃN BXH 15 PHÚT - THU GỌN KHO ĐỀ ===== -->
+<style id="v58-lightweight-style">
+  /* Mặc định thu gọn Kho đề: chỉ hiện thanh tiêu đề và thanh thao tác nhanh */
+  #v30Library.v58-collapsed > :not(#v30Head):not(#v58QuickBar) {
+    display: none !important;
+  }
+  #v30Library.v58-collapsed {
+    padding-bottom: 12px !important;
+  }
+  #v30Library.v58-collapsed #v30Head {
+    margin-bottom: 6px !important;
+  }
+  #v30Head h3 {
+    cursor: pointer;
+    user-select: none;
+  }
+  #v58QuickBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+  }
+  #v58UpdateExamBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border-radius: 11px;
+    border: none;
+    background: linear-gradient(135deg, #2563eb, #0284c7);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+    transition: transform 0.12s ease, opacity 0.15s ease;
+  }
+  #v58UpdateExamBtn:hover { opacity: 0.94; }
+  #v58UpdateExamBtn:active { transform: scale(0.97); }
+  #v58UpdateExamBtn:disabled { opacity: 0.65; cursor: wait; }
+  #v58UpdateBadge {
+    display: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+  }
+  #v58UpdateBadge.show { display: inline-block; }
+  #v58QuickHint {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+  }
+  body:not(.v22-student-mode) #v58QuickBar {
+    display: none !important;
+  }
+</style>
+
+<script id="v58-lightweight-patch">
+(function () {
+  'use strict';
+
+  // Thời gian giãn cách cập nhật Bảng xếp hạng (phút) — có thể đổi thành 15, 20 hoặc 30
+  const LB_CACHE_MINUTES = 15;
+  const LB_CACHE_TTL_MS = LB_CACHE_MINUTES * 60 * 1000;
+  const BANK_VER_KEY = 'v58_bank_version_applied';
+
+  let lbCache = { url: '', text: '', at: 0 };
+  let notifiedVersion = '';
+  let syncInProgress = false;
+  let userExpandedLibrary = false;
+
+  const isStudentMode = () => document.body && document.body.classList.contains('v22-student-mode');
+
+  function hasSavedSheetsUrl() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const val = String(localStorage.getItem(localStorage.key(i)) || '');
+        if (val.includes('script.google.com/macros/s/')) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function showNewExamAlert(bankUpdate) {
+    if (!bankUpdate || !bankUpdate.version) return;
+    const applied = localStorage.getItem(BANK_VER_KEY) || '';
+    if (String(bankUpdate.version) === String(applied)) return;
+
+    const badge = document.getElementById('v58UpdateBadge');
+    if (badge) badge.classList.add('show');
+
+    if (notifiedVersion !== bankUpdate.version) {
+      notifiedVersion = bankUpdate.version;
+      const hint = document.getElementById('v58QuickHint');
+      if (hint) {
+        hint.textContent = bankUpdate.examName
+          ? `🔔 Có đề mới: "${bankUpdate.examName}" — Bấm nút để cập nhật.`
+          : '🔔 Giáo viên vừa gửi đề mới — Bấm nút để cập nhật.';
+        hint.style.color = '#b45309';
+      }
+      if (typeof showToast === 'function' && isStudentMode()) {
+        showToast('🔔 Giáo viên vừa gửi đề mới! Em bấm "Cập nhật đề" để tải về nhé.', 'info');
+      }
+    }
+  }
+
+  // 1. CAN THIỆP FETCH:
+  //    - Chặn tự động tải exam-bank.json ở chế độ học sinh (chỉ tải khi học sinh tự bấm nút)
+  //    - Giãn thời gian cập nhật Bảng xếp hạng còn 15 phút/lần (trừ khi vừa nộp bài hoặc tự bấm làm mới)
+  //    - Chuyển tín hiệu bankUpdate từ Apps Script sang thông báo nhẹ (không tự tải ngầm gây lag)
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+
+    // A. Chặn tải exam-bank.json tự động ở chế độ học sinh
+    if (/exam-bank\.json/i.test(url) && isStudentMode() && !window.__v58AllowExamFetch) {
+      // Nếu máy đã có link Google Sheets (không phải lần đầu trắng tinh cần link đăng nhập) thì bỏ qua hoàn toàn
+      if (hasSavedSheetsUrl() || localStorage.getItem(BANK_VER_KEY)) {
+        return new Response(JSON.stringify({ skipped: true, manualOnly: true, exams: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // B. Điều tiết gọi Google Apps Script (Bảng xếp hạng & tín hiệu đề mới)
+    if (url.includes('script.google.com')) {
+      const bodyStr = init && typeof init.body === 'string' ? init.body : '';
+
+      // Vừa nộp bài -> xóa cache BXH để lần xem tới lấy điểm mới nhất ngay
+      if (method === 'POST' && bodyStr.includes('submitScore')) {
+        lbCache.at = 0;
+        return nativeFetch(input, init);
+      }
+
+      // Yêu cầu GET lấy Bảng xếp hạng -> dùng bộ đệm 15 phút để tránh lag máy
+      const isLeaderboardGet =
+        method === 'GET' &&
+        !url.includes('action=liveState') &&
+        !url.includes('action=listAccounts');
+
+      if (isLeaderboardGet) {
+        const now = Date.now();
+        if (!window.__v58ForceLeaderboard && lbCache.text && (now - lbCache.at) < LB_CACHE_TTL_MS) {
+          return new Response(lbCache.text, {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        const res = await nativeFetch(input, init);
+        try {
+          const text = await res.clone().text();
+          if (res.ok && text) {
+            lbCache = { url, text, at: Date.now() };
+          }
+        } catch (_) {}
+        return res;
+      }
+
+      // Tín hiệu liveState / heartbeat -> tách bankUpdate để chỉ báo nhẹ, không tự kéo exam-bank.json ngầm
+      const isLivePing = url.includes('action=liveState') || (method === 'POST' && bodyStr.includes('heartbeat'));
+      if (isLivePing && isStudentMode()) {
+        const res = await nativeFetch(input, init);
+        try {
+          const data = await res.clone().json();
+          if (data && data.bankUpdate) {
+            showNewExamAlert(data.bankUpdate);
+            delete data.bankUpdate; // Ngăn code cũ tự động fetch exam-bank.json
+            return new Response(JSON.stringify(data), {
+              status: res.status,
+              headers: { 'Content-Type': 'application/json' }
+            });
+          }
+        } catch (_) {}
+        return res;
+      }
+    }
+
+    return nativeFetch(input, init);
+  };
+
+  // 2. HÀM CẬP NHẬT ĐỀ THỦ CÔNG CHO HỌC SINH: TẢI BỘ ĐỀ MỚI & XÓA SẠCH TOÀN BỘ ĐỀ CŨ ĐANG LƯU
+  function openExamIdb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('quizExamLib', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('exams')) {
+          req.result.createObjectStore('exams', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function replaceAllLocalExams(exams) {
+    const db = await openExamIdb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('exams', 'readwrite');
+      const store = tx.objectStore('exams');
+      // Xóa toàn bộ đề cũ đang lưu trên máy học sinh
+      store.clear();
+      exams.forEach((ex, idx) => {
+        const clean = {
+          ...ex,
+          id: String(ex.id || ('exam_' + idx)),
+          name: String(ex.name || ('Đề thi ' + (idx + 1))),
+          t: Number(ex.t) || (Date.now() - idx * 1000),
+          n: Number(ex.n) || (Array.isArray(ex.questions) ? ex.questions.length : 0)
+        };
+        store.put(clean);
+      });
+      tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(); };
+      tx.onerror = () => { try { db.close(); } catch (_) {} reject(tx.error); };
+    });
+  }
+
+  async function v58ManualUpdateStudentBank() {
+    if (syncInProgress) return;
+    syncInProgress = true;
+
+    const btn = document.getElementById('v58UpdateExamBtn');
+    const hint = document.getElementById('v58QuickHint');
+    const oldHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Đang tải bộ đề mới...';
+    }
+
+    try {
+      window.__v58AllowExamFetch = true;
+      const res = await nativeFetch('./exam-bank.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('Không tải được file exam-bank.json (HTTP ' + res.status + ')');
+
+      const pack = await res.json();
+      const rawExams = Array.isArray(pack && pack.exams)
+        ? pack.exams.filter(e => e && Array.isArray(e.questions) && e.questions.length > 0)
+        : [];
+
+      if (!rawExams.length) {
+        throw new Error('Kho đề mới từ giáo viên đang trống, giữ nguyên đề hiện có.');
+      }
+
+      // Sắp xếp đề mới nhất lên đầu
+      const sortedExams = rawExams.slice().sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+
+      // Bước 1: Xóa sạch đề cũ trong IndexedDB và ghi đè chỉ bằng bộ đề mới
+      await replaceAllLocalExams(sortedExams);
+
+      // Bước 2: Xóa sạch bộ nhớ đề cũ & bản nháp cũ trong localStorage
+      try {
+        [
+          'thithu_question_bank_v2',
+          'thithu_question_bank_meta_v2',
+          'thithu_subject_banks_v1',
+          'thithu_active_draft_v2'
+        ].forEach(k => localStorage.removeItem(k));
+
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('exam_usage_')) localStorage.removeItem(k);
+        });
+
+        // Lưu đề mới nhất làm bộ đề hiện hành
+        const newest = sortedExams[0];
+        localStorage.setItem('thithu_question_bank_v2', JSON.stringify({
+          version: 2,
+          savedAt: new Date().toISOString(),
+          source: { name: newest.name, kind: 'exam-bank' },
+          questions: newest.questions
+        }));
+        localStorage.setItem(BANK_VER_KEY, String(pack.exportedAt || Date.now()));
+      } catch (_) {}
+
+      // Bước 3: Nạp đề mới nhất lên màn hình làm bài hiện tại
+      const newest = sortedExams[0];
+      const freshQs = JSON.parse(JSON.stringify(newest.questions));
+      if (typeof parsedQuestions !== 'undefined') parsedQuestions = freshQs;
+      window.__qs = freshQs;
+      window.__v54CurrentExam = {
+        id: newest.id,
+        name: newest.name,
+        subject: newest.subject || '',
+        n: freshQs.length
+      };
+
+      if (typeof generateExamSets === 'function') generateExamSets({ record: false });
+      if (typeof renderQuestions === 'function') renderQuestions();
+      if (typeof renderExamSetsCards === 'function') renderExamSetsCards();
+      if (typeof updateExportOutput === 'function') updateExportOutput();
+      if (typeof window.v54LibRefresh === 'function') window.v54LibRefresh();
+
+      // Làm mới danh sách hiển thị trong khung #v30Library
+      const refreshBtn = Array.from(document.querySelectorAll('#v30Head button')).find(b =>
+        /làm mới/i.test(b.textContent || '')
+      );
+      if (refreshBtn) refreshBtn.click();
+
+      const badge = document.getElementById('v58UpdateBadge');
+      if (badge) badge.classList.remove('show');
+      if (hint) {
+        hint.textContent = `Đã cập nhật ${sortedExams.length} đề mới nhất (đã xóa đề cũ).`;
+        hint.style.color = '#047857';
+      }
+
+      if (typeof showToast === 'function') {
+        showToast(`✅ Đã xóa đề cũ và cập nhật ${sortedExams.length} đề mới nhất từ giáo viên!`, 'success');
+      }
+    } catch (err) {
+      console.error('V5.8 Manual Sync Error:', err);
+      if (typeof showToast === 'function') {
+        showToast('⚠️ ' + (err && err.message ? err.message : 'Lỗi cập nhật đề!'), 'error');
+      }
+    } finally {
+      window.__v58AllowExamFetch = false;
+      syncInProgress = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml || '↻ Cập nhật đề mới từ giáo viên <span id="v58UpdateBadge">MỚI</span>';
+      }
+    }
+  }
+  window.v58ManualUpdateStudentBank = v58ManualUpdateStudentBank;
+
+  // 3. MẶC ĐỊNH THU GỌN KHO ĐỀ (#v30Library) & GẮN THANH CẬP NHẬT THỦ CÔNG
+  function setLibraryCollapsed(collapsed) {
+    const lib = document.getElementById('v30Library');
+    if (!lib) return;
+    lib.classList.toggle('v58-collapsed', collapsed);
+
+    // Đảm bảo khi mở rộng thì các phần tử con không bị ẩn bởi class cũ (.v30-hide)
+    if (!collapsed) {
+      lib.querySelectorAll(':scope > .v30-hide').forEach(el => {
+        if (!el.classList.contains('v30-teacher-only') || !isStudentMode()) {
+          el.classList.remove('v30-hide');
+        }
+      });
+    }
+
+    const toggleBtn = document.getElementById('v30Toggle');
+    if (toggleBtn) {
+      toggleBtn.textContent = collapsed ? '▼ Mở rộng' : '▲ Thu gọn';
+    }
+  }
+
+  function setupLibraryUI() {
+    const lib = document.getElementById('v30Library');
+    const head = document.getElementById('v30Head');
+    if (!lib || !head || lib.dataset.v58Bound === '1') return;
+    lib.dataset.v58Bound = '1';
+
+    // Chèn thanh cập nhật nhanh cho học sinh ngay dưới tiêu đề Kho đề
+    if (!document.getElementById('v58QuickBar')) {
+      const bar = document.createElement('div');
+      bar.id = 'v58QuickBar';
+      bar.innerHTML = `
+        <button type="button" id="v58UpdateExamBtn">
+          <span>↻ Cập nhật đề mới từ giáo viên</span>
+          <span id="v58UpdateBadge">MỚI</span>
+        </button>
+        <span id="v58QuickHint">Kho đề đang thu gọn — bấm "▼ Mở rộng" để chọn môn/đề</span>
+      `;
+      head.insertAdjacentElement('afterend', bar);
+      bar.querySelector('#v58UpdateExamBtn').addEventListener('click', v58ManualUpdateStudentBank);
+    }
+
+    // Chiếm quyền nút Thu gọn / Mở rộng để không xung đột với script cũ
+    const toggleBtn = document.getElementById('v30Toggle');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        userExpandedLibrary = lib.classList.contains('v58-collapsed');
+        setLibraryCollapsed(!userExpandedLibrary);
+      }, true);
+    }
+
+    // Bấm thẳng vào tiêu đề "📚 Kho đề" cũng mở rộng / thu gọn tiện trên điện thoại
+    const heading = head.querySelector('h3');
+    if (heading) {
+      heading.title = 'Bấm để mở rộng hoặc thu gọn kho đề';
+      heading.addEventListener('click', () => {
+        userExpandedLibrary = lib.classList.contains('v58-collapsed');
+        setLibraryCollapsed(!userExpandedLibrary);
+      });
+    }
+
+    // Mặc định thu gọn ngay lúc khởi tạo
+    setLibraryCollapsed(true);
+
+    // Chống các script sau đó tự mở rộng lại khi người dùng chưa bấm
+    const guardTimer = setInterval(() => {
+      if (userExpandedLibrary) { clearInterval(guardTimer); return; }
+      if (!lib.classList.contains('v58-collapsed')) setLibraryCollapsed(true);
+    }, 400);
+    setTimeout(() => clearInterval(guardTimer), 5000);
+  }
+
+  // Bắt sự kiện bấm nút cập nhật đề cũ (nếu học sinh mở rộng và bấm nút cũ) -> chạy luôn quy trình xóa đề cũ & cập nhật mới
+  document.addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').trim();
+
+    if (isStudentMode() && /tải\/cập nhật đề từ giáo viên/i.test(txt)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      v58ManualUpdateStudentBank();
+      return;
+    }
+
+    // Nếu người dùng tự bấm nút làm mới trong Bảng xếp hạng -> cho phép tải mới bỏ qua đệm 15 phút
+    if (/làm mới.*bảng xếp hạng|cập nhật.*xếp hạng/i.test(txt) || (btn.closest('[id*="leaderboard" i], [id*="rank" i]') && /làm mới|cập nhật/i.test(txt))) {
+      window.__v58ForceLeaderboard = true;
+      setTimeout(() => { window.__v58ForceLeaderboard = false; }, 2500);
+    }
+  }, true);
+
+  // Khi chuyển vai trò (GV <-> HS), thu gọn lại Kho đề cho gọn màn hình
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest('#v22RoleToggle')) {
+      userExpandedLibrary = false;
+      setTimeout(() => setLibraryCollapsed(true), 120);
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupLibraryUI);
+  } else {
+    setupLibraryUI();
+  }
+
+  // Theo dõi tạm thời nếu #v30Library được tạo trễ sau khi DOM ready, sau đó tự ngắt để không tốn CPU
+  const initObs = new MutationObserver(() => {
+    if (document.getElementById('v30Library')) {
+      setupLibraryUI();
+      initObs.disconnect();
+    }
+  });
+  initObs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => initObs.disconnect(), 8000);
+})();
+</script>
