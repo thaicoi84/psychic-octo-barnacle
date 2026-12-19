@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="6.1-v23-universal-vn-endkey-tf-ui">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="6.2-v24-universal-endkey-history-tf-source">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -382,8 +382,9 @@
       .replace(/^(?:[a-h]\.|phan\s*mon|chu\s*de|bai|cau)\s*/i, '')
       .replace(/[^a-z0-9]+/g, ' ').trim();
 
-    const BOTTOM_KEY_HEAD_RE = /^(?:(?:[IVX]+|\d+)\s*[\.\)]\s*)?(?:BẢNG\s+)?(?:ĐÁP\s*ÁN(?:\s+(?:VÀ\s+HƯỚNG\s*DẪN\s*CHẤM|VÀ\s+GHI\s*CHÚ(?:\s+RÀ\s*SOÁT)?|THAM\s*KHẢO(?:\s+VÀ\s+HƯỚNG\s*DẪN\s*CHẤM)?|CHI\s*TIẾT|CHÍNH\s*THỨC|ĐỀ\s+.*))?|HƯỚNG\s*DẪN\s*CHẤM(?:\s+.*)?)\s*$/i;
-    const BOTTOM_STOP_RE = /^(?:(?:[IVX]+|\d+)\s*[\.\)]\s*)?(?:Phân\s*tích(?:\s+và\s+lưu\s*ý)?|Lưu\s*ý(?:\s+rà\s*soát|\s+khi\s+dùng)?|Ghi\s*chú\s+rà\s*soát|Nhận\s*xét)\b/i;
+    const BOTTOM_KEY_HEAD_RE = /^(?:(?:[IVX]+|\d+)\s*[\.\)]\s*)?(?:(?:BẢNG\s+)?ĐÁP\s*ÁN|HƯỚNG\s*DẪN\s*CHẤM)(?:\s+[^:;.!?]{2,65})?\s*$/i;
+    const isBottomKeyHead = s => s.length <= 85 && BOTTOM_KEY_HEAD_RE.test(s) && !/\b(?:câu|ý|phương\s*án|chọn|đúng\s*nhất)\b/i.test(s);
+    const BOTTOM_STOP_RE = /^(?:(?:[IVX]+|\d+)\s*[\.\)]\s*)?(?:Phân\s*tích|Lưu\s*ý|Ghi\s*chú\s+rà\s*soát|Nhận\s*xét)\b/i;
     const TF_CLEAN_TAIL_RE = /\s*(?:(?:[☐☑☒□■]|\[\s*\])\s*Đúng\s*(?:[☐☑☒□■]|\[\s*\])\s*Sai|(?:Đúng|Đ)\s*\/\s*(?:Sai|S)|T\s*\/\s*F)\s*$/i;
     const SUBTOPIC_HEAD_RE = /^([A-H])\.\s+([A-ZÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÈÉẺẼẸÊẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÙÚỦŨỤƯỨỪỬỮỰỲÝỶỸỴ0-9\s\-–—,&\/]+)$/;
 
@@ -400,7 +401,7 @@
     const Q_EXPLICIT = /^(?:Câu|Bài)\s*(\d+)\s*[:.]\s*/i;
 
     const parseBottomVnKey = keyBlocks => {
-      const out = { mcq: {}, tfByLabel: {}, tfSeq: [], short: {} };
+      const out = { mcq: {}, tfByNo: {}, tfByLabel: {}, tfSeq: [], short: {} };
       let sec = 'mcq';
       for (const kb of keyBlocks) {
         if (kb.type === 'tbl') {
@@ -428,21 +429,31 @@
         if (/^(?:[IVX]+\.\s*)?Đáp\s*án\s*(?:phần\s*)?(?:trắc\s*nghiệm\s*)?đúng\s*[\/\-–—]\s*sai/i.test(kt)) { sec = 'tf'; continue; }
         if (/^(?:[IVX]+\.\s*)?Đáp\s*án\s*(?:phần\s*)?trả\s*lời\s*ngắn/i.test(kt)) { sec = 'short'; continue; }
         if (/^(?:[IVX]+\.\s*)?Đáp\s*án\s*(?:phần\s*)?tự\s*luận/i.test(kt)) { sec = 'essay'; continue; }
+        if (isBottomKeyHead(kt)) continue;
 
         if (sec === 'mcq') {
           const re = /(?:^|[^\p{L}\d])(\d{1,3})\s*[.\-:)\]]\s*([A-D])(?![\p{L}\d])/gu;
           let m;
           while ((m = re.exec(kt))) out.mcq[+m[1]] = m[2].toUpperCase();
         } else if (sec === 'tf') {
-          let lbl = '', body = kt;
-          const cm = kt.match(/^([^:]{1,55}):\s*(.+)$/);
-          if (cm) { lbl = normLabel(cm[1]); body = cm[2]; }
+          let lbl = '', lblClean = '', qNo = null, body = kt;
+          const cm = kt.match(/^([^:]{1,65}):\s*(.+)$/);
+          if (cm) {
+            const head = cm[1].trim();
+            body = cm[2];
+            const noM = head.match(/^(?:Câu|Bài)\s*(\d{1,3})\b/i);
+            if (noM) qNo = +noM[1];
+            lbl = normLabel(head);
+            lblClean = normLabel(head.replace(/\([^)]*\)/g, ''));
+          }
           const pairs = [...body.matchAll(/(?:^|[\s;,])([a-h])\s*[\).:\-–—]?\s*(Đúng|Sai|Đ|S|True|False)(?![a-zA-ZÀ-ỹ])/gi)];
           if (pairs.length >= 2) {
             const mp = {};
             pairs.forEach(p => { mp[p[1].toLowerCase()] = /^(?:đ|t)/i.test(p[2]); });
             out.tfSeq.push(mp);
+            if (qNo !== null) out.tfByNo[qNo] = mp;
             if (lbl) out.tfByLabel[lbl] = mp;
+            if (lblClean) out.tfByLabel[lblClean] = mp;
           }
         } else if (sec === 'short') {
           const re = /(?:^|[\s;])(?:Câu\s*)?(\d{1,3})\s*[.:]\s*([^;\n]+)/gi;
@@ -490,11 +501,11 @@
 
     // Tách phần đáp án cuối file (nếu có tiêu đề ĐÁP ÁN / HƯỚNG DẪN CHẤM riêng ở cuối đề)
     let splitIdx = -1;
-    for (let i = 0; i < blocks.length; i++) {
-      if (blocks[i].type === 'p' && BOTTOM_KEY_HEAD_RE.test(ptext(blocks[i]))) { splitIdx = i; break; }
+    for (let i = 4; i < blocks.length; i++) {
+      if (blocks[i].type === 'p' && isBottomKeyHead(ptext(blocks[i]))) { splitIdx = i; break; }
     }
     const qBlocks = splitIdx >= 0 ? blocks.slice(0, splitIdx) : blocks;
-    const bottomKey = splitIdx >= 0 ? parseBottomVnKey(blocks.slice(splitIdx + 1)) : null;
+    const bottomKey = splitIdx >= 0 ? parseBottomVnKey(blocks.slice(splitIdx)) : null;
 
     const flush = () => {
       if (!cur) return;
@@ -515,7 +526,7 @@
           if (combo) combo.forEach((v, i) => { if (items[i]) items[i].ans = v; });
         }
         if (items.length) {
-          res.tf.push({ kind: 'tf', no: cur.no, subTopic: cur.subTopic || '', stem: Array.isArray(cur.stem) ? cur.stem : [stemStr], items });
+          res.tf.push({ kind: 'tf', no: cur.no, explicitNo: !!cur.explicitNo, subTopic: cur.subTopic || '', stem: Array.isArray(cur.stem) ? cur.stem : [stemStr], items });
         }
       } else if (cur.kind === 'short' || (cur.kind === 'mcq' && cur.options.length === 0)) {
         res.short.push({ kind: 'short', no: cur.no, origNo: cur.origNo, stem: stemStr, tips: cur.tips });
@@ -528,11 +539,11 @@
     };
 
     const explicit = qBlocks.some(b => b.type === 'p' && (MCQ_HEAD_RE.test(ptext(b)) || ESSAY_HEAD_RE.test(ptext(b)) || TF_HEAD_RE.test(ptext(b)) || SHORT_HEAD_RE.test(ptext(b))));
-    const open = (kind, no, stem, subTopic = '') => {
+    const open = (kind, no, stem, subTopic = '', explicitNo = false) => {
       flush();
       const sVal = stem === undefined ? '' : stem;
       const initSub = (kind === 'essay' && typeof sVal === 'string' && SUBPART_RE.test(sVal)) ? (sVal.match(SUBPART_RE)[1] + ')') : '';
-      cur = { kind, no, origNo: no, stem: sVal, subTopic, options: [], items: [], tips: [], inTips: false, subLabel: initSub, kindLabel: inBaiTap ? 'baitap' : 'tuluan', isTF: false, ansLetter: '', explain: '' };
+      cur = { kind, no, origNo: no, explicitNo, stem: sVal, subTopic, options: [], items: [], tips: [], inTips: false, subLabel: initSub, kindLabel: inBaiTap ? 'baitap' : 'tuluan', isTF: false, ansLetter: '', explain: '' };
     };
 
     for (const b of qBlocks) {
@@ -566,7 +577,7 @@
       if (t.length < 30 && /BÀI TẬP/i.test(t)) { flush(); inBaiTap = true; continue; }
 
       // Tiêu đề phân môn dạng "A. PHÂN MÔN VẬT LÍ", "A. VẬT LÍ", "B. HÓA HỌC", "C. SINH HỌC"
-      if (explicit && t.length < 60 && SUBTOPIC_HEAD_RE.test(t)) {
+      if (explicit && t.length < 75 && SUBTOPIC_HEAD_RE.test(t)) {
         const sm = t.match(SUBTOPIC_HEAD_RE);
         if (part === 'tf') {
           tfSeqNo++;
@@ -599,7 +610,7 @@
           open('essay', n, rest); cur.origNo = no; cur.kindLabel = inBaiTap ? 'baitap' : 'tuluan';
           continue;
         }
-        if (part === 'tf') { tfSeqNo = Math.max(tfSeqNo + 1, no); open('tf', no, rest ? [rest] : [], 'câu ' + no); continue; }
+        if (part === 'tf') { tfSeqNo = Math.max(tfSeqNo + 1, no); open('tf', no, rest ? [rest] : [], 'câu ' + no, true); continue; }
       }
       if (!explicit && m) {
         const rest = t.slice(m[0].length);
@@ -735,7 +746,7 @@
       res.tf.forEach((tf, idx) => {
         if (tf.items.some(it => it.ans === null || it.ans === undefined)) {
           const lbl = normLabel(tf.subTopic || '');
-          const mp = (lbl && bottomKey.tfByLabel[lbl]) || bottomKey.tfSeq[idx];
+          const mp = (tf.explicitNo && bottomKey.tfByNo[tf.no]) || (lbl && bottomKey.tfByLabel[lbl]) || bottomKey.tfSeq[idx];
           if (mp) {
             tf.items.forEach(it => {
               if ((it.ans === null || it.ans === undefined) && (mp[it.k] === true || mp[it.k] === false)) {
@@ -5033,7 +5044,21 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
     if (tfRowsData) {
       const h4 = quizModalBody.querySelector('.lg\\:col-span-8 h4');
       if (h4) {
-        h4.innerHTML = `<div class="text-xs font-bold text-teal-700 mb-1.5"><i class="fa-solid fa-check-double mr-1"></i>Đánh dấu <b>Đúng</b> hoặc <b>Sai</b> cho từng nhận định dưới đây:</div>${tfStemDisplay ? `<div class="v60-passage-box font-bold text-slate-800">${tfStemDisplay}</div>` : ''}`;
+        let stemRendered = '';
+        if (tfStemDisplay) {
+          const stemLines = tfStemDisplay.split(/<br\s*\/?>/i).map(x => x.trim()).filter(Boolean);
+          const srcIdx = stemLines.findIndex(ln => /^(?:<[^>]+>)*\s*(?:Tư\s*liệu|Đoạn\s*trích|Ngữ\s*liệu|Nguồn\s*tư\s*liệu)\s*[:.]/i.test(ln));
+          if (srcIdx >= 0) {
+            const leadHtml = stemLines.slice(0, srcIdx).join('<br>');
+            const srcBody = stemLines.slice(srcIdx).join('<br>').replace(/^(?:<[^>]+>)*\s*(Tư\s*liệu|Đoạn\s*trích|Ngữ\s*liệu|Nguồn\s*tư\s*liệu)\s*[:.]\s*/i, '');
+            const srcTagM = stemLines[srcIdx].match(/(Tư\s*liệu|Đoạn\s*trích|Ngữ\s*liệu|Nguồn\s*tư\s*liệu)/i);
+            const srcTag = srcTagM ? srcTagM[1] : 'Tư liệu';
+            stemRendered = `${leadHtml ? `<div class="text-xs sm:text-sm font-bold text-slate-800 mb-2">${leadHtml}</div>` : ''}<div class="v60-passage-box font-normal text-slate-800"><div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-md mb-2"><i class="fa-solid fa-scroll"></i> ${srcTag}</div><div class="leading-relaxed">${srcBody}</div></div>`;
+          } else {
+            stemRendered = `<div class="v60-passage-box font-bold text-slate-800">${tfStemDisplay}</div>`;
+          }
+        }
+        h4.innerHTML = `<div class="text-xs font-bold text-teal-700 mb-1.5"><i class="fa-solid fa-check-double mr-1"></i>Đánh dấu <b>Đúng</b> hoặc <b>Sai</b> cho từng nhận định dưới đây:</div>${stemRendered}`;
       }
       const rowsHtml = tfRowsData.map((it, i) => `
         <div class="v60-tf-row">
