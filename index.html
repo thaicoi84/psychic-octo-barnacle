@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="6.2-v24-universal-endkey-history-tf-source">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="6.3-v25-gamified-student-hub-avatar-duel">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11875,8 +11875,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const ADMIN_PIN_KEY = 'thithu_teacher_admin_pin_v1';
 
   const APPS_SCRIPT_CODE = `// =========================================================================
-// MÃ KẾT NỐI GOOGLE SHEETS V5.6:
-// TÀI KHOẢN HỌC SINH + BẢNG XẾP HẠNG + ĐIỂM SAO + ĐANG THI TRỰC TUYẾN + PHÒNG CHAT TRAO ĐỔI BÀI
+// MÃ KẾT NỐI GOOGLE SHEETS V5.7 (NÂNG CẤP TỪ V5.6):
+// TÀI KHOẢN + AVATAR TỰ CHỌN + BẢNG XẾP HẠNG TUẦN + TRỰC TUYẾN + CHAT + ĐẤU TRƯỜNG THÁCH ĐẤU 1v1
 // Hướng dẫn cập nhật:
 // 1. Mở Google Sheets -> Tiện ích mở rộng -> Apps Script -> Xóa mã cũ, dán toàn bộ mã này.
 // 2. Có thể đổi mã PIN quản trị của giáo viên ở dòng ADMIN_PIN bên dưới (mặc định: 009119).
@@ -11895,6 +11895,8 @@ const CHAT_LOCK_PROP = 'THITHU_CHAT_LOCKED_V1';
 const PRESENCE_TTL_MS = 95000; // Tự coi là ngoại tuyến sau 95 giây không có tín hiệu
 const BANK_UPDATE_PROP = 'THITHU_BANK_UPDATE_V1';
 const BANK_UPDATE_CACHE_KEY = 'THITHU_BANK_UPDATE_CACHE_V1';
+const CHALLENGE_PREFIX = 'THITHU_DUEL_ROOM_V1_';
+const CHALLENGE_TTL_SEC = 2700; // Phòng thách đấu 1v1 tự hủy sau 45 phút (lưu trong Cache, không làm nặng Sheets)
 
 function getScoreSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -12011,6 +12013,42 @@ function readAllAccounts_() {
   return list;
 }
 
+function extractPublicAvatar_(comp) {
+  if (!comp || typeof comp !== 'object') return null;
+  const rawUrl = typeof comp.studentAvatarDataUrl === 'string' ? comp.studentAvatarDataUrl : '';
+  const safeUrl = (rawUrl.indexOf('data:image/') === 0 && rawUrl.length <= 24000) ? rawUrl : '';
+  return {
+    type: comp.studentAvatarType === 'upload' && safeUrl ? 'upload' : 'preset',
+    preset: String(comp.studentAvatarPreset || comp.charId || 'owl').slice(0, 24),
+    dataUrl: safeUrl,
+    frame: String(comp.studentAvatarFrame || 'none').slice(0, 24),
+    title: String(comp.studentTitle || '').slice(0, 40)
+  };
+}
+
+function buildAvatarMap_() {
+  const accounts = readAllAccounts_();
+  const map = {};
+  accounts.forEach(a => {
+    const av = extractPublicAvatar_(a.companionConfig);
+    if (av) map[a.username] = av;
+  });
+  return map;
+}
+
+function readChallengeRoom_(code) {
+  const cleanCode = String(code || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase().slice(0, 8);
+  if (!cleanCode) return null;
+  const raw = CacheService.getScriptCache().get(CHALLENGE_PREFIX + cleanCode);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (_) { return null; }
+}
+
+function saveChallengeRoom_(room) {
+  if (!room || !room.code) return;
+  CacheService.getScriptCache().put(CHALLENGE_PREFIX + room.code, JSON.stringify(room), CHALLENGE_TTL_SEC);
+}
+
 function readPresenceMap_() {
   const cache = CacheService.getScriptCache();
   const raw = cache.get(PRESENCE_CACHE_KEY);
@@ -12059,6 +12097,10 @@ function updatePresence_(entry, removeOnly) {
           subject: String(entry.subject || '').slice(0, 60),
           examName: String(entry.examName || '').slice(0, 120),
           progress: String(entry.progress || '').slice(0, 40),
+          avatarPreset: String(entry.avatarPreset || 'owl').slice(0, 24),
+          avatarFrame: String(entry.avatarFrame || 'none').slice(0, 24),
+          avatarDataUrl: (typeof entry.avatarDataUrl === 'string' && entry.avatarDataUrl.indexOf('data:image/') === 0 && entry.avatarDataUrl.length <= 18000) ? entry.avatarDataUrl : '',
+          studentTitle: String(entry.studentTitle || '').slice(0, 40),
           lastSeen: Date.now()
         };
       }
@@ -12124,7 +12166,7 @@ function doGet(e) {
       const messages = filterChatsForUser_(allChats, uname, role);
       return jsonOut_({
         ok: true,
-        version: '5.6',
+        version: '5.7',
         online: online,
         messages: messages,
         chatLocked: isChatLocked_(),
@@ -12158,8 +12200,15 @@ function doGet(e) {
       return jsonOut_({ ok: true, accounts: enriched, recordsCount: scores.length });
     }
 
+    if (action === 'getChallenge') {
+      const code = String((e.parameter && e.parameter.code) || '').trim();
+      const room = readChallengeRoom_(code);
+      if (!room) return jsonOut_({ ok: false, error: 'Không tìm thấy phòng thách đấu hoặc phòng đã hết hạn.' });
+      return jsonOut_({ ok: true, room: room, serverTime: Date.now() });
+    }
+
     const records = readAllScores_();
-    return jsonOut_({ ok: true, count: records.length, records: records });
+    return jsonOut_({ ok: true, version: '5.7', count: records.length, records: records, avatars: buildAvatarMap_() });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   }
@@ -12270,7 +12319,8 @@ function doPost(e) {
           status: hit.status,
           companionConfig: hit.companionConfig
         },
-        records: records
+        records: records,
+        avatars: buildAvatarMap_()
       });
     }
 
@@ -12284,6 +12334,116 @@ function doPost(e) {
       const sh = getAccountSheet_();
       sh.getRange(hit.rowIndex, 7).setValue(JSON.stringify(body.companionConfig || {}));
       return jsonOut_({ ok: true });
+    }
+
+    // 2B. ĐẤU TRƯỜNG THÁCH ĐẤU 1v1 (CacheService - siêu nhẹ, tự hủy sau 45 phút)
+    if (action === 'createChallenge') {
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(4000);
+        let code = '';
+        for (let tries = 0; tries < 10; tries++) {
+          const cand = String(Math.floor(1000 + Math.random() * 9000));
+          if (!readChallengeRoom_(cand)) { code = cand; break; }
+        }
+        if (!code) code = String(Date.now()).slice(-4);
+        const uname = String(body.username || '').trim().toLowerCase() || ('hs_' + Date.now());
+        const hostName = String(body.fullName || uname).trim().slice(0, 60);
+        const hostClass = String(body.className || '').trim().slice(0, 24);
+        const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
+        const room = {
+          code: code,
+          createdAt: Date.now(),
+          examId: String(body.examId || '').slice(0, 80),
+          examName: String(body.examName || 'Đề thách đấu').slice(0, 120),
+          subject: String(body.subject || 'Tổng hợp').slice(0, 60),
+          seed: Number(body.seed) || Math.floor(100000 + Math.random() * 899999),
+          qCount: Math.max(5, Math.min(30, Number(body.qCount) || 10)),
+          hostUser: uname,
+          hostName: hostName,
+          players: {}
+        };
+        room.players[uname] = {
+          username: uname,
+          fullName: hostName,
+          className: hostClass,
+          avatarPreset: String(body.avatarPreset || 'owl').slice(0, 24),
+          avatarFrame: String(body.avatarFrame || 'none').slice(0, 24),
+          avatarDataUrl: avUrl,
+          joinedAt: Date.now(),
+          finished: false,
+          score: null,
+          correct: 0,
+          total: room.qCount,
+          timeSec: 0
+        };
+        saveChallengeRoom_(room);
+        return jsonOut_({ ok: true, room: room });
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
+    }
+
+    if (action === 'joinChallenge') {
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(4000);
+        const room = readChallengeRoom_(body.code);
+        if (!room) return jsonOut_({ ok: false, error: 'Mã phòng không tồn tại hoặc đã hết hạn (45 phút).' });
+        const uname = String(body.username || '').trim().toLowerCase() || ('hs_' + Date.now());
+        const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
+        if (!room.players[uname]) {
+          room.players[uname] = {
+            username: uname,
+            fullName: String(body.fullName || uname).trim().slice(0, 60),
+            className: String(body.className || '').trim().slice(0, 24),
+            avatarPreset: String(body.avatarPreset || 'owl').slice(0, 24),
+            avatarFrame: String(body.avatarFrame || 'none').slice(0, 24),
+            avatarDataUrl: avUrl,
+            joinedAt: Date.now(),
+            finished: false,
+            score: null,
+            correct: 0,
+            total: room.qCount,
+            timeSec: 0
+          };
+          saveChallengeRoom_(room);
+        }
+        return jsonOut_({ ok: true, room: room });
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
+    }
+
+    if (action === 'submitChallenge') {
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(4000);
+        const room = readChallengeRoom_(body.code);
+        if (!room) return jsonOut_({ ok: false, error: 'Phòng thách đấu đã hết hạn.' });
+        const uname = String(body.username || '').trim().toLowerCase();
+        const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
+        const existing = room.players[uname] || {};
+        room.players[uname] = {
+          username: uname,
+          fullName: String(body.fullName || existing.fullName || uname).trim().slice(0, 60),
+          className: String(body.className || existing.className || '').trim().slice(0, 24),
+          avatarPreset: String(body.avatarPreset || existing.avatarPreset || 'owl').slice(0, 24),
+          avatarFrame: String(body.avatarFrame || existing.avatarFrame || 'none').slice(0, 24),
+          avatarDataUrl: avUrl || existing.avatarDataUrl || '',
+          joinedAt: existing.joinedAt || Date.now(),
+          finished: true,
+          finishedAt: Date.now(),
+          score: Number(body.score) || 0,
+          correct: Number(body.correct) || 0,
+          total: Number(body.total) || room.qCount,
+          timeSec: Math.max(1, Number(body.timeSec) || 1)
+        };
+        saveChallengeRoom_(room);
+        return jsonOut_({ ok: true, room: room });
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
     }
 
     // 3. Lưu kết quả thi lên bảng BangXepHang
@@ -14825,6 +14985,1943 @@ function doPost(e) {
   });
   initObs.observe(document.body, { childList: true, subtree: true });
   setTimeout(() => initObs.disconnect(), 8000);
+})();
+</script>
+
+
+<style id="v63-gamified-student-style">
+  /* ==================== V6.3 (V25) GAMIFIED STUDENT HUB (CHỈ ÁP DỤNG KHI CHẾ ĐỘ HỌC SINH) ==================== */
+  body.v22-student-mode {
+    background: linear-gradient(180deg, #dff1ff 0%, #eef7ff 38%, #f7fbff 100%) !important;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif !important;
+  }
+  body.v22-student-mode > header:first-of-type {
+    background: linear-gradient(105deg, #0ea5e9 0%, #2563eb 52%, #4f46e5 100%) !important;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.22) !important;
+  }
+  body.v22-student-mode #v25StudentHome,
+  body.v22-student-mode #v45DashboardPanels {
+    display: none !important;
+  }
+  body.v22-student-mode #v30Library.v63-hidden-by-hub,
+  body.v22-student-mode #examSetsCard.v63-hidden-by-hub {
+    display: none !important;
+  }
+  body.v22-student-mode #v54LiveCardWrap,
+  body.v22-student-mode .v54-live-card {
+    display: none !important;
+  }
+  body.v24-in-exam #v63StudentHub { display: none !important; }
+  body:not(.v22-student-mode) #v63StudentHub { display: none !important; }
+
+  #v63StudentHub {
+    max-width: 1180px;
+    margin: 0 auto 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+
+  /* Top Gamified Status Strip */
+  .v63-topbar {
+    background: rgba(255, 255, 255, 0.94);
+    border: 2px solid #dbeafe;
+    border-radius: 22px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.08);
+  }
+  .v63-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: #f0f9ff;
+    border: 2px solid #bae6fd;
+    border-radius: 999px;
+    padding: 4px 14px 4px 5px;
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .v63-profile-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(14,165,233,.18); }
+  .v63-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .v63-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 900;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform .13s ease, filter .13s ease;
+    white-space: nowrap;
+  }
+  .v63-pill:active { transform: scale(.96); }
+  .v63-pill-streak { background: linear-gradient(135deg, #fff7ed, #ffedd5); border-color: #fdba74; color: #c2410c; box-shadow: 0 3px 0 #fb923c; }
+  .v63-pill-xp { background: linear-gradient(135deg, #eff6ff, #dbeafe); border-color: #93c5fd; color: #1d4ed8; box-shadow: 0 3px 0 #60a5fa; }
+  .v63-pill-star { background: linear-gradient(135deg, #fefce8, #fef08a); border-color: #facc15; color: #a16207; box-shadow: 0 3px 0 #eab308; }
+  .v63-pill-shop { background: linear-gradient(135deg, #faf5ff, #ede9fe); border-color: #c4b5fd; color: #6d28d9; box-shadow: 0 3px 0 #a78bfa; }
+  .v63-pill-sync { background: linear-gradient(180deg, #38bdf8, #0284c7); border-color: #0369a1; color: #ffffff; box-shadow: 0 3px 0 #0369a1; position: relative; }
+
+  /* Avatar Widget + Frames */
+  .v63-av-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: #ffffff;
+    padding: 2px;
+  }
+  .v63-av-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e0f2fe;
+  }
+  .v63-av-inner img, .v63-av-inner svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .v63-frame-none { box-shadow: 0 0 0 2px #bae6fd; }
+  .v63-frame-rainbow { background: conic-gradient(#f43f5e, #f59e0b, #10b981, #3b82f6, #8b5cf6, #f43f5e); padding: 3px; box-shadow: 0 3px 10px rgba(139,92,246,.32); }
+  .v63-frame-fire { background: linear-gradient(135deg, #f97316, #ef4444, #facc15); padding: 3px; box-shadow: 0 0 12px rgba(249,115,22,.45); }
+  .v63-frame-galaxy { background: linear-gradient(135deg, #1e1b4b, #6366f1, #ec4899); padding: 3px; box-shadow: 0 0 12px rgba(99,102,241,.45); }
+  .v63-frame-emerald { background: linear-gradient(135deg, #10b981, #06b6d4, #34d399); padding: 3px; box-shadow: 0 0 10px rgba(16,185,129,.35); }
+  .v63-frame-crown { background: linear-gradient(135deg, #fde047, #f59e0b, #fef08a); padding: 3.5px; box-shadow: 0 0 14px rgba(245,158,11,.5); }
+  .v63-frame-crown::after { content: '👑'; position: absolute; top: -11px; left: 50%; transform: translateX(-50%); font-size: 13px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+  .v63-frame-diamond { background: linear-gradient(135deg, #67e8f9, #38bdf8, #818cf8, #e0f2fe); padding: 3.5px; box-shadow: 0 0 14px rgba(56,189,248,.55); }
+  .v63-frame-diamond::after { content: '💎'; position: absolute; bottom: -6px; right: -5px; font-size: 11px; }
+
+  /* Main 2-column grid */
+  .v63-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .v63-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Welcome Hero Card */
+  .v63-hero {
+    background: linear-gradient(125deg, #ffffff 0%, #f0f9ff 58%, #fef9c3 130%);
+    border: 2px solid #dbeafe;
+    border-radius: 24px;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.08);
+    position: relative;
+    overflow: hidden;
+  }
+  .v63-hero-left { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 220px; }
+  .v63-owl-stage {
+    width: 82px; height: 82px; border-radius: 22px;
+    background: linear-gradient(145deg, #fffbeb, #fef3c7);
+    border: 2px solid #fde68a;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    animation: v63Bob 3s ease-in-out infinite;
+    cursor: pointer;
+  }
+  @keyframes v63Bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .v63-btn-3d {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font-weight: 900; border-radius: 16px; padding: 11px 20px;
+    cursor: pointer; border: none; transition: transform .1s ease, filter .15s ease;
+    font-size: 14px;
+  }
+  .v63-btn-3d:active { transform: translateY(3px); }
+  .v63-btn-green { background: linear-gradient(180deg, #4ade80, #16a34a); color: #fff; box-shadow: 0 4px 0 #15803d, 0 8px 16px rgba(22,163,74,.25); }
+  .v63-btn-blue { background: linear-gradient(180deg, #38bdf8, #2563eb); color: #fff; box-shadow: 0 4px 0 #1d4ed8, 0 8px 16px rgba(37,99,235,.22); }
+  .v63-btn-orange { background: linear-gradient(180deg, #fb923c, #ea580c); color: #fff; box-shadow: 0 4px 0 #c2410c, 0 8px 16px rgba(234,88,12,.25); }
+  .v63-btn-purple { background: linear-gradient(180deg, #a78bfa, #7c3aed); color: #fff; box-shadow: 0 4px 0 #5b21b6, 0 8px 16px rgba(124,58,237,.24); }
+  .v63-btn-rose { background: linear-gradient(180deg, #fb7185, #e11d48); color: #fff; box-shadow: 0 4px 0 #9f1239, 0 8px 16px rgba(225,29,72,.22); }
+
+  /* 4 Mode Buttons */
+  .v63-modes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 11px;
+  }
+  @media (max-width: 680px) { .v63-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .v63-mode-card {
+    border-radius: 20px;
+    padding: 14px 12px;
+    color: #fff;
+    text-align: center;
+    cursor: pointer;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    transition: transform .13s ease, filter .15s ease;
+  }
+  .v63-mode-card:hover { filter: brightness(1.05); transform: translateY(-2px); }
+  .v63-mode-card:active { transform: translateY(3px); }
+  .v63-mode-card .ico { font-size: 24px; line-height: 1; }
+  .v63-mode-card .tit { font-size: 13.5px; font-weight: 900; line-height: 1.25; }
+  .v63-mode-card .sub { font-size: 11px; opacity: .92; font-weight: 700; }
+
+  /* Subject Cards Grid */
+  .v63-section-card {
+    background: rgba(255,255,255,.95);
+    border: 2px solid #dbeafe;
+    border-radius: 22px;
+    padding: 16px;
+    box-shadow: 0 8px 22px rgba(37,99,235,.06);
+  }
+  .v63-subj-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 640px) { .v63-subj-grid { grid-template-columns: 1fr; } }
+  .v63-subj-card {
+    background: #ffffff;
+    border: 2px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .v63-subj-card:hover { transform: translateY(-2px); border-color: #93c5fd; box-shadow: 0 10px 20px rgba(37,99,235,.1); }
+  .v63-subj-ico {
+    width: 44px; height: 44px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .v63-prog-track { height: 9px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+  .v63-prog-fill { height: 100%; border-radius: 99px; transition: width .45s ease; }
+
+  /* Top 3 Podium */
+  .v63-podium {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 1fr;
+    align-items: end;
+    gap: 8px;
+    padding: 14px 6px 6px;
+    text-align: center;
+  }
+  .v63-pod-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .v63-pod-base {
+    width: 100%; border-radius: 14px 14px 6px 6px;
+    font-weight: 900; color: #fff; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 6px 4px;
+  }
+  .v63-pod-1 .v63-pod-base { height: 74px; background: linear-gradient(180deg, #facc15, #d97706); box-shadow: 0 4px 0 #b45309; }
+  .v63-pod-2 .v63-pod-base { height: 56px; background: linear-gradient(180deg, #cbd5e1, #64748b); box-shadow: 0 4px 0 #475569; }
+  .v63-pod-3 .v63-pod-base { height: 46px; background: linear-gradient(180deg, #fdba74, #c2410c); box-shadow: 0 4px 0 #9a3412; }
+
+  /* Daily Quests & Online Card */
+  .v63-quest-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 13px; background: #f8fafc; border: 1.5px solid #e2e8f0;
+    font-size: 12px; font-weight: 800; color: #334155;
+  }
+  .v63-quest-item.done { background: #ecfdf5; border-color: #86efac; color: #065f46; }
+
+  /* Practice Mode Fullscreen Modal */
+  .v63-modal {
+    position: fixed; inset: 0; z-index: 140;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center;
+    padding: 12px;
+    font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  }
+  .v63-modal.open { display: flex; }
+  .v63-modal-box {
+    background: #ffffff;
+    border-radius: 26px;
+    width: 100%; max-width: 780px; max-height: 92vh;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+    border: 2px solid #dbeafe;
+  }
+  #v63PracticeModal { padding: 0; background: linear-gradient(180deg, #dff1ff 0%, #f3f9ff 100%); }
+  #v63PracticeModal .v63-practice-shell {
+    width: 100%; height: 100dvh; max-width: 980px; margin: 0 auto;
+    display: flex; flex-direction: column; padding: 14px; gap: 12px;
+  }
+  .v63-p-ans-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px;
+  }
+  @media (max-width: 640px) { .v63-p-ans-grid { grid-template-columns: 1fr; } }
+  .v63-p-opt {
+    text-align: left; padding: 14px 16px; border-radius: 18px;
+    border: 2px solid #cbd5e1; background: #ffffff; color: #1e293b;
+    font-size: 14.5px; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; gap: 11px;
+    box-shadow: 0 4px 0 #cbd5e1;
+    transition: transform .12s ease, background-color .15s ease, border-color .15s ease;
+  }
+  .v63-p-opt:hover:not(:disabled) { border-color: #38bdf8; background: #f0f9ff; transform: translateY(-1px); }
+  .v63-p-opt:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #cbd5e1; }
+  .v63-p-opt.is-correct { background: linear-gradient(180deg, #34d399, #059669) !important; border-color: #047857 !important; color: #fff !important; box-shadow: 0 4px 0 #047857 !important; }
+  .v63-p-opt.is-wrong { background: linear-gradient(180deg, #fb7185, #e11d48) !important; border-color: #be123c !important; color: #fff !important; box-shadow: 0 4px 0 #be123c !important; }
+  .v63-p-opt.is-elim { opacity: .28; pointer-events: none; text-decoration: line-through; }
+  .v63-p-opt .let {
+    width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 13px; background: #e0f2fe; color: #0369a1;
+  }
+  .v63-p-opt.is-correct .let, .v63-p-opt.is-wrong .let { background: rgba(255,255,255,.25); color: #fff; }
+  .v63-combo-pop {
+    animation: v63Pop .35s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes v63Pop { 0% { transform: scale(.7); } 60% { transform: scale(1.16); } 100% { transform: scale(1); } }
+</style>
+
+
+<script id="v63-gamified-student-script">
+/* =========================================================================
+   V6.3 (V25): SẢNH ÔN LUYỆN GAME HÓA + AVATAR TỰ CHỌN + LUYỆN TỪNG CÂU
+               + BỤC TOP 3 TUẦN + CỬA HÀNG SAO + ĐẤU TRƯỜNG THÁCH ĐẤU 1v1
+   Giữ nguyên 100% chế độ Giáo viên, 5 bộ đọc đề Word và lớp tối ưu nhẹ v5.8.
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  const COMP_KEY = 'thithu_companion_config_v1';
+  const LB_LOCAL_KEY = 'thithu_leaderboard_records_v1';
+  const LB_CLOUD_CACHE_KEY = 'thithu_cloud_leaderboard_cache_v1';
+  const AVATAR_MAP_KEY = 'v63_cloud_avatars_map_v1';
+  const WRONG_BANK_PREFIX = 'v63_wrong_bank_v1_';
+  const DAILY_PREFIX = 'v63_daily_quest_v1_';
+  const SHOP_BONUS_PREFIX = 'v63_bonus_stars_v1_';
+  const STREAK_PREFIX = 'v63_streak_v1_';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const readJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const isStudentMode = () => document.body && document.body.classList.contains('v22-student-mode');
+  const todayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const getMondayStartMs = () => {
+    const d = new Date();
+    const day = d.getDay(); // 0=Sun..6=Sat
+    const diff = day === 0 ? -6 : (1 - day);
+    d.setDate(d.getDate() + diff);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+
+  function getStudent() {
+    return typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+  }
+  function getUserKey() {
+    const s = getStudent();
+    return s && s.username ? String(s.username).toLowerCase() : 'guest';
+  }
+  function getCloudUrl() {
+    return typeof window.v46GetCloudUrl === 'function' ? window.v46GetCloudUrl() : '';
+  }
+
+  /* ==================== 1. KHO 16 AVATAR SVG SIÊU NHẸ + KHUNG + CỬA HÀNG SAO ==================== */
+  const AVATAR_PRESETS = [
+    { id: 'owl', label: 'Cú thông thái', bg: '#fef3c7', face: '🦉', ring: '#f59e0b' },
+    { id: 'boy1', label: 'Nam năng động', bg: '#dbeafe', face: '🧑🏻', ring: '#3b82f6' },
+    { id: 'girl1', label: 'Nữ tươi tắn', bg: '#fce7f3', face: '👧🏻', ring: '#ec4899' },
+    { id: 'boy2', label: 'Nam đeo kính', bg: '#e0e7ff', face: '🧑🏻‍🎓', ring: '#6366f1' },
+    { id: 'girl2', label: 'Nữ học giả', bg: '#fae8ff', face: '👩🏻‍🎓', ring: '#a855f7' },
+    { id: 'cat', label: 'Mèo lanh lợi', bg: '#ffedd5', face: '🐱', ring: '#f97316' },
+    { id: 'fox', label: 'Cáo thông minh', bg: '#fee2e2', face: '🦊', ring: '#ef4444' },
+    { id: 'panda', label: 'Gấu trúc vui', bg: '#ecfdf5', face: '🐼', ring: '#10b981' },
+    { id: 'astro', label: 'Phi hành gia', bg: '#e0f2fe', face: '🧑🏻‍🚀', ring: '#0284c7' },
+    { id: 'robot', label: 'Rô-bốt AI', bg: '#f1f5f9', face: '🤖', ring: '#475569' },
+    { id: 'rabbit', label: 'Thỏ siêu tốc', bg: '#fdf2f8', face: '🐰', ring: '#f472b6' },
+    { id: 'shiba', label: 'Cún chăm chỉ', bg: '#fef9c3', face: '🐶', ring: '#eab308' },
+    { id: 'hero', label: 'Siêu anh hùng', bg: '#dbeafe', face: '🦸', ring: '#2563eb' },
+    { id: 'wizard', label: 'Pháp sư tri thức', bg: '#ede9fe', face: '🧙', ring: '#7c3aed' },
+    { id: 'unicorn', label: 'Kỳ lân sao', bg: '#fdf4ff', face: '🦄', ring: '#d946ef' },
+    { id: 'dino', label: 'Khủng long nhí', bg: '#dcfce7', face: '🦖', ring: '#16a34a' }
+  ];
+
+  const SHOP_FRAMES = [
+    { id: 'none', name: 'Mặc định', cost: 0, desc: 'Viền xanh da trời nhẹ nhàng' },
+    { id: 'rainbow', name: 'Cầu vồng rực rỡ', cost: 15, desc: 'Viền đa sắc nổi bật trên BXH' },
+    { id: 'emerald', name: 'Ngọc lục bảo', cost: 20, desc: 'Viền xanh ngọc mát mắt' },
+    { id: 'fire', name: 'Ngọn lửa tốc độ', cost: 25, desc: 'Viền rực lửa cho người giữ chuỗi' },
+    { id: 'galaxy', name: 'Dải ngân hà', cost: 35, desc: 'Viền tím vũ trụ huyền bí' },
+    { id: 'crown', name: 'Vương miện vàng', cost: 50, desc: 'Viền vàng kèm vương miện trên đầu' },
+    { id: 'diamond', name: 'Kim cương lấp lánh', cost: 70, desc: 'Viền kim cương hạng cao thủ' }
+  ];
+
+  const SHOP_OWL_HATS = [
+    { id: 'grad', name: 'Mũ cử nhân', icon: '🎓', cost: 0 },
+    { id: 'star', name: 'Sao vàng rực rỡ', icon: '🌟', cost: 15 },
+    { id: 'crown', name: 'Vương miện Cú', icon: '👑', cost: 30 },
+    { id: 'headband', name: 'Băng đô đấu sĩ', icon: '🔥', cost: 25 },
+    { id: 'astro', name: 'Phi hành gia', icon: '🚀', cost: 40 }
+  ];
+
+  const SHOP_TITLES = [
+    { id: '', name: 'Chưa gắn danh hiệu', cost: 0 },
+    { id: 'Cú thông thái', name: '🦉 Cú thông thái', cost: 10 },
+    { id: 'Vua tốc độ', name: '⚡ Vua tốc độ', cost: 20 },
+    { id: 'Chiến thần KHTN', name: '🔬 Chiến thần KHTN', cost: 25 },
+    { id: 'Cao thủ Tiếng Anh', name: '🇬🇧 Cao thủ Tiếng Anh', cost: 25 },
+    { id: 'Sử gia nhí', name: '🏛️ Sử gia nhí', cost: 25 },
+    { id: 'Kiện tướng Địa lí', name: '🌍 Kiện tướng Địa lí', cost: 25 },
+    { id: 'Bách phát bách trúng', name: '🎯 Bách phát bách trúng', cost: 40 },
+    { id: 'Ngôi sao lớp 6', name: '🌟 Ngôi sao lớp 6', cost: 50 }
+  ];
+
+  function getCustomProfile() {
+    const cfg = readJSON(COMP_KEY, {}) || {};
+    return {
+      ...cfg,
+      charId: cfg.charId || 'owl',
+      studentAvatarType: cfg.studentAvatarType || 'preset',
+      studentAvatarPreset: cfg.studentAvatarPreset || 'owl',
+      studentAvatarDataUrl: cfg.studentAvatarDataUrl || '',
+      studentAvatarFrame: cfg.studentAvatarFrame || 'none',
+      studentTitle: cfg.studentTitle || '',
+      owlAccessory: cfg.owlAccessory || 'grad',
+      unlockedItems: Array.isArray(cfg.unlockedItems) ? cfg.unlockedItems : ['frame:none', 'hat:grad', 'title:'],
+      spentStars: Number(cfg.spentStars) || 0
+    };
+  }
+
+  function saveCustomProfile(patch, pushCloud = true) {
+    const cur = getCustomProfile();
+    const next = Object.assign({}, cur, patch);
+    writeJSON(COMP_KEY, next);
+    // Cập nhật luôn vào avatarMap cục bộ để BXH & Live hiện ngay
+    const u = getUserKey();
+    if (u && u !== 'guest') {
+      const avMap = readJSON(AVATAR_MAP_KEY, {});
+      avMap[u] = {
+        type: next.studentAvatarType,
+        preset: next.studentAvatarPreset,
+        dataUrl: next.studentAvatarDataUrl,
+        frame: next.studentAvatarFrame,
+        title: next.studentTitle
+      };
+      writeJSON(AVATAR_MAP_KEY, avMap);
+    }
+    if (pushCloud && typeof window.v48SaveCompanionToCloud === 'function') {
+      window.v48SaveCompanionToCloud(next);
+    }
+    renderStudentHub();
+  }
+
+  function renderAvatarHtml(av, sizePx = 40) {
+    const cfg = av || {};
+    const frame = cfg.frame || cfg.studentAvatarFrame || 'none';
+    const dataUrl = cfg.dataUrl || cfg.studentAvatarDataUrl || '';
+    const isUpload = (cfg.type === 'upload' || cfg.studentAvatarType === 'upload') && dataUrl.startsWith('data:image/');
+    const presetId = cfg.preset || cfg.studentAvatarPreset || 'owl';
+    const preset = AVATAR_PRESETS.find(p => p.id === presetId) || AVATAR_PRESETS[0];
+    const fontSz = Math.max(14, Math.round(sizePx * 0.54));
+    const inner = isUpload
+      ? `<img src="${dataUrl}" alt="Avatar">`
+      : `<div style="width:100%;height:100%;background:${preset.bg};display:flex;align-items:center;justify-content:center;font-size:${fontSz}px;line-height:1;">${preset.face}</div>`;
+    return `<span class="v63-av-wrap v63-frame-${esc(frame)}" style="width:${sizePx}px;height:${sizePx}px;"><span class="v63-av-inner">${inner}</span></span>`;
+  }
+  window.v63RenderAvatarHtml = renderAvatarHtml;
+
+  function renderScholarOwlSvg(accessory = 'grad', size = 68) {
+    const badge = (SHOP_OWL_HATS.find(h => h.id === accessory) || SHOP_OWL_HATS[0]).icon;
+    return `
+      <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+        <svg viewBox="0 0 100 100" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="50" cy="88" rx="28" ry="6" fill="rgba(180,83,9,0.14)"/>
+          <ellipse cx="50" cy="56" rx="30" ry="32" fill="#b45309"/>
+          <ellipse cx="50" cy="63" rx="20" ry="22" fill="#fef3c7"/>
+          <path d="M22 44 Q10 56 20 68 Q26 60 25 48 Z" fill="#92400e"/>
+          <path d="M78 44 Q90 56 80 68 Q74 60 75 48 Z" fill="#92400e"/>
+          <polygon points="30,30 37,18 45,30" fill="#92400e"/>
+          <polygon points="70,30 63,18 55,30" fill="#92400e"/>
+          <circle cx="39" cy="46" r="11" fill="#ffffff" stroke="#78350f" stroke-width="2.5"/>
+          <circle cx="61" cy="46" r="11" fill="#ffffff" stroke="#78350f" stroke-width="2.5"/>
+          <line x1="49" y1="46" x2="51" y2="46" stroke="#78350f" stroke-width="2.5"/>
+          <circle cx="40" cy="46" r="4.5" fill="#1e293b"/>
+          <circle cx="60" cy="46" r="4.5" fill="#1e293b"/>
+          <circle cx="42" cy="44" r="1.6" fill="#ffffff"/>
+          <circle cx="62" cy="44" r="1.6" fill="#ffffff"/>
+          <polygon points="46,53 54,53 50,60" fill="#f59e0b"/>
+          <ellipse cx="42" cy="85" rx="6" ry="3.5" fill="#f59e0b"/>
+          <ellipse cx="58" cy="85" rx="6" ry="3.5" fill="#f59e0b"/>
+        </svg>
+        <span style="position:absolute;top:-5px;right:-2px;font-size:${Math.round(size * 0.34)}px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18));">${badge}</span>
+      </div>`;
+  }
+
+  /* ==================== 2. DỮ LIỆU TIẾN ĐỘ, CHUỖI NGÀY, NHIỆM VỤ & KHO CÂU SAI ==================== */
+  function getAllMergedRecords() {
+    const localRecs = readJSON(LB_LOCAL_KEY, []);
+    const cloudRecs = readJSON(LB_CLOUD_CACHE_KEY, []);
+    const mp = new Map();
+    [...localRecs, ...cloudRecs].forEach(r => {
+      if (r && r.id && !mp.has(String(r.id))) mp.set(String(r.id), r);
+    });
+    return Array.from(mp.values()).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  }
+
+  function getMyRecords() {
+    const stu = getStudent();
+    if (!stu) return [];
+    const uid = String(stu.id || '').toLowerCase();
+    const uname = String(stu.username || '').toLowerCase();
+    return getAllMergedRecords().filter(r => {
+      const rid = String(r.studentId || '').toLowerCase();
+      return rid === uid || (uname && (rid === uname || rid === 'acc_' + uname));
+    });
+  }
+
+  function getAvailableStars() {
+    const myRecs = getMyRecords();
+    const earned = myRecs.reduce((s, r) => s + (Number(r.stars) || 0), 0);
+    const bonus = Number(localStorage.getItem(SHOP_BONUS_PREFIX + getUserKey()) || '0') || 0;
+    const spent = getCustomProfile().spentStars || 0;
+    return Math.max(0, earned + bonus - spent);
+  }
+
+  function addBonusStars(n) {
+    const k = SHOP_BONUS_PREFIX + getUserKey();
+    const cur = Number(localStorage.getItem(k) || '0') || 0;
+    localStorage.setItem(k, String(cur + n));
+  }
+
+  function getWeeklyXp(recs) {
+    const mon = getMondayStartMs();
+    return (recs || []).reduce((sum, r) => {
+      const t = new Date(r.date || 0).getTime();
+      if (t >= mon) {
+        const xp = Math.round((Number(r.score) || 0) * 12 + (Number(r.correctQ) || 0) * 5 + (Number(r.stars) || 0) * 4);
+        return sum + Math.max(10, xp);
+      }
+      return sum;
+    }, 0);
+  }
+
+  function getDailyQuestState() {
+    const k = DAILY_PREFIX + getUserKey();
+    const t = todayStr();
+    const st = readJSON(k, null);
+    if (st && st.date === t) return st;
+    const fresh = { date: t, sessions: 0, correct: 0, maxCombo: 0, chestClaimed: false };
+    writeJSON(k, fresh);
+    return fresh;
+  }
+
+  function updateDailyQuest(delta) {
+    const st = getDailyQuestState();
+    if (delta.sessions) st.sessions += delta.sessions;
+    if (delta.correct) st.correct += delta.correct;
+    if (delta.combo && delta.combo > st.maxCombo) st.maxCombo = delta.combo;
+    writeJSON(DAILY_PREFIX + getUserKey(), st);
+    // Cập nhật chuỗi ngày học
+    const sk = STREAK_PREFIX + getUserKey();
+    const ss = readJSON(sk, { lastDate: '', days: 0 });
+    const t = todayStr();
+    if (ss.lastDate !== t) {
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      const yStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      ss.days = (ss.lastDate === yStr) ? (ss.days + 1) : Math.max(1, ss.days ? 1 : 1);
+      ss.lastDate = t;
+      writeJSON(sk, ss);
+    }
+  }
+
+  function getStreakDays() {
+    const ss = readJSON(STREAK_PREFIX + getUserKey(), null);
+    if (ss && ss.days) return ss.days;
+    const uniqueDays = new Set(getMyRecords().map(r => String(r.date || '').slice(0, 10))).size;
+    return uniqueDays;
+  }
+
+  // Kho câu làm sai (tự động lưu câu sai, trả lời đúng lại 2 lần liên tiếp sẽ xóa nợ)
+  function getWrongBank() {
+    return readJSON(WRONG_BANK_PREFIX + getUserKey(), []);
+  }
+  function saveWrongBank(arr) {
+    writeJSON(WRONG_BANK_PREFIX + getUserKey(), (arr || []).slice(0, 120));
+  }
+  function qFingerprint(q) {
+    return String(q && q.question || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120);
+  }
+  function recordWrongQuestion(q, subjectName) {
+    if (!q || (q.type === 'essay' && !['tf', 'short', 'fill', 'rewrite', 'error', 'reading_tf', 'reading_mcq', 'reading_cloze'].includes(q.kind))) return;
+    const bank = getWrongBank();
+    const fp = qFingerprint(q);
+    if (!fp) return;
+    const hit = bank.find(x => x.fp === fp);
+    if (hit) {
+      hit.streakRight = 0;
+      hit.wrongCount = (hit.wrongCount || 1) + 1;
+      hit.updatedAt = Date.now();
+    } else {
+      bank.unshift({
+        fp,
+        subject: subjectName || 'Tổng hợp',
+        q: JSON.parse(JSON.stringify(q)),
+        streakRight: 0,
+        wrongCount: 1,
+        updatedAt: Date.now()
+      });
+    }
+    saveWrongBank(bank);
+  }
+  function markWrongQuestionRight(q) {
+    const bank = getWrongBank();
+    const fp = qFingerprint(q);
+    const idx = bank.findIndex(x => x.fp === fp);
+    if (idx < 0) return false;
+    bank[idx].streakRight = (bank[idx].streakRight || 0) + 1;
+    let cleared = false;
+    if (bank[idx].streakRight >= 2) {
+      bank.splice(idx, 1);
+      cleared = true;
+    }
+    saveWrongBank(bank);
+    return cleared;
+  }
+
+  /* ==================== 3. ĐỌC KHO ĐỀ TỪ INDEXEDDB ==================== */
+  function readAllExamsDB() {
+    return new Promise(resolve => {
+      try {
+        const req = indexedDB.open('quizExamLib', 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains('exams')) req.result.createObjectStore('exams', { keyPath: 'id' });
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          try {
+            const tx = db.transaction('exams', 'readonly');
+            const g = tx.objectStore('exams').getAll();
+            g.onsuccess = () => { db.close(); resolve((g.result || []).sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0))); };
+            g.onerror = () => { db.close(); resolve([]); };
+          } catch (_) { db.close(); resolve([]); }
+        };
+        req.onerror = () => resolve([]);
+      } catch (_) { resolve([]); }
+    });
+  }
+
+  function subjectStyleOf(name) {
+    const s = String(name || '').toLowerCase();
+    if (/tiếng\s*anh|english|\banh\b/.test(s)) return { icon: '🇬🇧', bg: '#dbeafe', bar: '#2563eb', badge: 'Tiếng Anh' };
+    if (/khtn|khoa\s*học|vật\s*lí|hóa\s*học|sinh\s*học/.test(s)) return { icon: '🔬', bg: '#dcfce7', bar: '#16a34a', badge: 'KHTN' };
+    if (/lịch\s*sử|\bsử\b/.test(s)) return { icon: '🏛️', bg: '#fef3c7', bar: '#d97706', badge: 'Lịch sử' };
+    if (/địa\s*l[íý]|\bđịa\b/.test(s)) return { icon: '🌍', bg: '#ccfbf1', bar: '#0d9488', badge: 'Địa lí' };
+    if (/công\s*nghệ/.test(s)) return { icon: '⚙️', bg: '#f3e8ff', bar: '#7c3aed', badge: 'Công nghệ' };
+    if (/toán/.test(s)) return { icon: '📐', bg: '#fee2e2', bar: '#dc2626', badge: 'Toán học' };
+    if (/văn/.test(s)) return { icon: '📖', bg: '#fce7f3', bar: '#db2777', badge: 'Ngữ văn' };
+    if (/tin\s*học/.test(s)) return { icon: '💻', bg: '#e0e7ff', bar: '#4f46e5', badge: 'Tin học' };
+    return { icon: '📚', bg: '#e0f2fe', bar: '#0284c7', badge: 'Ôn luyện' };
+  }
+
+  /* ==================== 4. XÂY DỰNG SẢNH CHÍNH HỌC SINH (GIAI ĐOẠN 1 + BỤC TOP 3) ==================== */
+  let activeLbTab = 'week'; // 'week' | 'subject' | 'all'
+  let activeLbSubject = 'ALL';
+  let cachedExams = [];
+  let cachedOnline = [];
+  let showClassicBank = false;
+
+  function ensureHubContainer() {
+    let hub = $('v63StudentHub');
+    if (hub) return hub;
+    const examCard = $('examSetsCard');
+    if (!examCard || !examCard.parentElement) return null;
+    hub = document.createElement('section');
+    hub.id = 'v63StudentHub';
+    examCard.parentElement.insertBefore(hub, examCard.parentElement.firstChild);
+    return hub;
+  }
+
+  async function renderStudentHub() {
+    if (!isStudentMode()) return;
+    const hub = ensureHubContainer();
+    if (!hub) return;
+
+    cachedExams = await readAllExamsDB();
+    const stu = getStudent();
+    const stuName = stu ? stu.name : 'Bạn nhỏ';
+    const stuClass = stu && stu.className ? stu.className : '';
+    const custom = getCustomProfile();
+    const myRecs = getMyRecords();
+    const streakDays = getStreakDays();
+    const weekXp = getWeeklyXp(myRecs);
+    const stars = getAvailableStars();
+    const quest = getDailyQuestState();
+    const wrongBank = getWrongBank();
+
+    // Kiểm tra có thông báo đề mới chưa cập nhật không
+    const hasNewAlert = !!document.querySelector('#v58UpdateBadge.show');
+
+    // Lời chào theo giờ trong ngày
+    const hr = new Date().getHours();
+    const greet = hr < 11 ? 'Chào buổi sáng' : hr < 14 ? 'Chào buổi trưa' : hr < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+    const titleBadge = custom.studentTitle ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-black">${esc(custom.studentTitle)}</span>` : '';
+
+    // 1. Thẻ môn học
+    const subjectCardsHtml = cachedExams.length ? cachedExams.map(ex => {
+      const st = subjectStyleOf(ex.name);
+      const exRecs = myRecs.filter(r => String(r.examName || '').toLowerCase().includes(String(ex.name || '').toLowerCase().slice(0, 10)) || String(r.subject || '').toLowerCase() === st.badge.toLowerCase());
+      const best = exRecs.length ? Math.max(...exRecs.map(r => Number(r.score) || 0)) : 0;
+      const pct = Math.min(100, Math.round(best * 10));
+      const qCnt = Array.isArray(ex.questions) ? ex.questions.length : (ex.n || 0);
+      return `
+        <div class="v63-subj-card">
+          <div class="flex items-center gap-3">
+            <div class="v63-subj-ico" style="background:${st.bg};">${st.icon}</div>
+            <div class="min-w-0 flex-1">
+              <div class="font-black text-slate-800 text-sm truncate" title="${esc(ex.name)}">${esc(ex.name)}</div>
+              <div class="text-[11px] font-bold text-slate-500">${qCnt} câu hỏi · Cao nhất: <b class="text-indigo-700">${best ? best.toFixed(1) + 'đ' : 'Chưa làm'}</b></div>
+            </div>
+            <span class="text-xs font-black px-2 py-0.5 rounded-full" style="background:${st.bg};color:${st.bar};">${pct}%</span>
+          </div>
+          <div class="v63-prog-track"><div class="v63-prog-fill" style="width:${Math.max(pct, best ? 12 : 4)}%;background:${st.bar};"></div></div>
+          <div class="flex items-center gap-2 pt-0.5">
+            <button type="button" onclick="window.v63StartPracticeExam('${esc(ex.id)}')" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-black text-white shadow-sm transition active:scale-95" style="background:${st.bar};">🎯 Luyện từng câu</button>
+            <button type="button" onclick="window.v63OpenTimedExam('${esc(ex.id)}')" class="py-1.5 px-3 rounded-xl text-xs font-black text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">⚡ Thi thử</button>
+          </div>
+        </div>`;
+    }).join('') : `
+      <div class="col-span-full p-6 text-center rounded-2xl bg-sky-50 border-2 border-dashed border-sky-200">
+        <div class="text-2xl mb-1">📚</div>
+        <div class="font-black text-slate-700 text-sm">Chưa có bộ đề ôn luyện trên máy</div>
+        <div class="text-xs text-slate-500 mt-1 mb-3">Em bấm nút <b>↻ Cập nhật đề</b> để tải bộ đề mới nhất từ thầy cô nhé!</div>
+        <button type="button" onclick="window.v58ManualUpdateStudentBank && window.v58ManualUpdateStudentBank()" class="v63-btn-3d v63-btn-blue text-xs py-2 px-4">↻ Tải bộ đề ngay</button>
+      </div>`;
+
+    // 2. Nhiệm vụ hôm nay
+    const q1 = quest.sessions >= 1;
+    const q2 = quest.maxCombo >= 3;
+    const q3 = quest.correct >= 10;
+    const allQuestDone = q1 && q2 && q3;
+    const chestBtnHtml = quest.chestClaimed
+      ? `<button type="button" disabled class="w-full py-2.5 rounded-xl bg-emerald-100 text-emerald-700 font-black text-xs border border-emerald-200">✅ Đã mở rương hôm nay (+30 ⭐)</button>`
+      : allQuestDone
+        ? `<button type="button" onclick="window.v63ClaimDailyChest()" class="w-full v63-btn-3d v63-btn-orange py-2.5 text-xs">🎁 Mở rương kho báu (+30 ⭐)</button>`
+        : `<div class="text-[11px] text-center font-bold text-slate-400 py-1.5 bg-slate-50 rounded-xl border border-dashed border-slate-200">Hoàn thành 3 nhiệm vụ để mở rương 🎁 (+30 ⭐)</div>`;
+
+    // 3. Bảng xếp hạng Top 3 Podium (Tuần / Theo môn / Tổng)
+    const lbHtml = buildLeaderboardCardHtml();
+
+    // 4. Trực tuyến & Mời thách đấu
+    const onlineHtml = buildOnlineCardHtml();
+
+    hub.innerHTML = `
+      <!-- TOP BAR -->
+      <div class="v63-topbar">
+        <button type="button" onclick="window.v63OpenStudio('avatar')" class="v63-profile-btn" title="Bấm để đổi Avatar, khung viền và danh hiệu">
+          ${renderAvatarHtml(custom, 42)}
+          <div class="text-left leading-tight">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-black text-slate-800 text-sm">${esc(stuName)}</span>
+              ${stuClass ? `<span class="text-[11px] font-extrabold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded-md">${esc(stuClass)}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1 mt-0.5">
+              ${titleBadge || '<span class="text-[11px] font-bold text-indigo-600">🎨 Bấm đổi Avatar</span>'}
+            </div>
+          </div>
+        </button>
+
+        <div class="v63-pills">
+          <span class="v63-pill v63-pill-streak" title="Chuỗi ngày ôn luyện liên tiếp">🔥 ${streakDays} ngày</span>
+          <span class="v63-pill v63-pill-xp" title="Điểm kinh nghiệm tuần này">💎 ${weekXp} XP</span>
+          <button type="button" onclick="window.v63OpenStudio('frames')" class="v63-pill v63-pill-star" title="Mở Cửa hàng đổi Sao">⭐ ${stars}</button>
+          <button type="button" onclick="window.v63OpenStudio('frames')" class="v63-pill v63-pill-shop" title="Đổi khung Avatar & phụ kiện Cú">🛍️ Cửa hàng</button>
+          <button type="button" onclick="window.v58ManualUpdateStudentBank && window.v58ManualUpdateStudentBank()" class="v63-pill v63-pill-sync" title="Tải đề mới nhất từ giáo viên">
+            ↻ Cập nhật đề
+            ${hasNewAlert ? '<span class="w-2.5 h-2.5 rounded-full bg-amber-300 border-2 border-white animate-ping inline-block ml-1"></span>' : ''}
+          </button>
+        </div>
+      </div>
+
+      <!-- MAIN 2-COL GRID -->
+      <div class="v63-grid">
+        <!-- LEFT COLUMN -->
+        <div class="flex flex-col gap-4 min-w-0">
+          <!-- HERO BANNER -->
+          <div class="v63-hero">
+            <div class="v63-hero-left">
+              <div class="v63-owl-stage" onclick="window.v63OwlCheer()" title="Bấm vào Cú thông thái để nghe cổ vũ!">
+                ${renderScholarOwlSvg(custom.owlAccessory, 70)}
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-600">GÓC ÔN LUYỆN VUI · HỌC MÀ CHƠI</div>
+                <h2 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight mt-0.5">${greet}, <span class="text-blue-600">${esc(stuName)}</span>!</h2>
+                <p class="text-xs sm:text-sm font-bold text-slate-600 mt-1">Hôm nay em muốn chinh phục môn nào để leo Top bảng vàng?</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="window.v63OwlCheer()" class="w-11 h-11 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-700 text-lg font-black border-2 border-sky-200 transition" title="Nghe giọng cổ vũ">🔊</button>
+              <button type="button" onclick="window.v63QuickStartPractice()" class="v63-btn-3d v63-btn-green">▶ Vào ôn ngay</button>
+            </div>
+          </div>
+
+          <!-- 4 CHẾ ĐỘ ÔN LUYỆN -->
+          <div class="v63-modes">
+            <button type="button" onclick="window.v63QuickStartPractice()" class="v63-mode-card v63-btn-blue">
+              <span class="ico">🎯</span>
+              <span class="tit">Luyện từng câu</span>
+              <span class="sub">Chấm ngay · Combo 🔥</span>
+            </button>
+            <button type="button" onclick="window.v63OpenDuelModal()" class="v63-mode-card v63-btn-orange">
+              <span class="ico">⚔️</span>
+              <span class="tit">Thách đấu 1v1</span>
+              <span class="sub">Đua tốc độ cùng bạn</span>
+            </button>
+            <button type="button" onclick="window.v63ToggleTimedSets()" class="v63-mode-card v63-btn-purple">
+              <span class="ico">⚡</span>
+              <span class="tit">Thi thử bấm giờ</span>
+              <span class="sub">Bộ 3 đề ngẫu nhiên</span>
+            </button>
+            <button type="button" onclick="window.v63StartRepairWrong()" class="v63-mode-card v63-btn-rose">
+              <span class="ico">🔧</span>
+              <span class="tit">Sửa câu sai (${wrongBank.length})</span>
+              <span class="sub">${wrongBank.length ? 'Xóa nợ kiến thức!' : 'Rất tốt, 0 câu sai!'}</span>
+            </button>
+          </div>
+
+          <!-- LƯỚI MÔN HỌC -->
+          <div class="v63-section-card">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">📚</span>
+                <h3 class="font-black text-slate-800 text-base">Các môn ôn luyện (${cachedExams.length} đề)</h3>
+              </div>
+              <button type="button" onclick="window.v63ToggleClassicBank()" class="text-xs font-extrabold text-indigo-600 hover:underline">
+                ${showClassicBank ? 'Ẩn danh sách đề cũ ▲' : 'Mở chọn bộ đề chi tiết ▼'}
+              </button>
+            </div>
+            <div class="v63-subj-grid">${subjectCardsHtml}</div>
+          </div>
+
+          <!-- BẢNG XẾP HẠNG GIẢI ĐẤU TUẦN + BỤC TOP 3 -->
+          ${lbHtml}
+        </div>
+
+        <!-- RIGHT SIDEBAR -->
+        <div class="flex flex-col gap-4">
+          <!-- NHIỆM VỤ HÔM NAY -->
+          <div class="v63-section-card space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-black text-slate-800 text-sm flex items-center gap-1.5"><span>🎯</span> Nhiệm vụ hôm nay</h3>
+              <span class="text-[11px] font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">+30 ⭐</span>
+            </div>
+            <div class="space-y-2">
+              <div class="v63-quest-item ${q1 ? 'done' : ''}">
+                <span>${q1 ? '✅' : '⬜'} Hoàn thành 1 bài ôn luyện</span>
+                <span>${Math.min(1, quest.sessions)}/1</span>
+              </div>
+              <div class="v63-quest-item ${q2 ? 'done' : ''}">
+                <span>${q2 ? '✅' : '⬜'} Đạt chuỗi Combo x3</span>
+                <span>${Math.min(3, quest.maxCombo)}/3</span>
+              </div>
+              <div class="v63-quest-item ${q3 ? 'done' : ''}">
+                <span>${q3 ? '✅' : '⬜'} Trả lời đúng 10 câu</span>
+                <span>${Math.min(10, quest.correct)}/10</span>
+              </div>
+            </div>
+            ${chestBtnHtml}
+          </div>
+
+          <!-- ĐANG TRỰC TUYẾN & MỜI THÁCH ĐẤU -->
+          ${onlineHtml}
+
+          <!-- HỒ SƠ & TIẾN ĐỘ NHANH -->
+          <div class="v63-section-card space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-black text-slate-800 text-sm">🏅 Góc cá nhân</h3>
+              <button type="button" onclick="window.v63OpenStudio('avatar')" class="text-xs font-extrabold text-sky-600 hover:underline">Đổi Avatar</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-center">
+              <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-100">
+                <div class="text-lg font-black text-sky-700">${myRecs.length}</div>
+                <div class="text-[11px] font-bold text-slate-500">Lượt đã luyện</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                <div class="text-lg font-black text-emerald-700">${myRecs.length ? (myRecs.reduce((a, r) => a + Number(r.score || 0), 0) / myRecs.length).toFixed(1) : '—'}</div>
+                <div class="text-[11px] font-bold text-slate-500">Điểm TB</div>
+              </div>
+            </div>
+            <button type="button" onclick="document.getElementById('localProgressOpen')?.click()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black transition">📊 Xem chi tiết lịch sử làm bài</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Sync classic library visibility
+    const lib = $('v30Library'), sets = $('examSetsCard');
+    if (lib) lib.classList.toggle('v63-hidden-by-hub', !showClassicBank);
+    if (sets) sets.classList.toggle('v63-hidden-by-hub', !showClassicBank);
+  }
+
+  function buildLeaderboardCardHtml() {
+    const allRecs = getAllMergedRecords();
+    const avMap = readJSON(AVATAR_MAP_KEY, {});
+    const stu = getStudent();
+    const myUname = stu && stu.username ? stu.username.toLowerCase() : '';
+    const monMs = getMondayStartMs();
+
+    const subjects = [...new Set(allRecs.map(r => r.subject || 'Tổng hợp'))].sort((a, b) => a.localeCompare(b, 'vi'));
+
+    let filtered = allRecs;
+    if (activeLbTab === 'week') {
+      filtered = allRecs.filter(r => new Date(r.date || 0).getTime() >= monMs);
+    } else if (activeLbTab === 'subject' && activeLbSubject !== 'ALL') {
+      filtered = allRecs.filter(r => (r.subject || 'Tổng hợp') === activeLbSubject);
+    }
+
+    const byStu = {};
+    filtered.forEach(r => {
+      const key = String(r.studentId || r.studentName || '').toLowerCase().replace(/^acc_/, '');
+      if (!key) return;
+      if (!byStu[key]) {
+        byStu[key] = {
+          key,
+          name: r.studentName || key,
+          className: r.studentClass || '',
+          xp: 0, stars: 0, attempts: 0, maxScore: 0
+        };
+      }
+      const g = byStu[key];
+      g.attempts++;
+      g.stars += Number(r.stars || 0);
+      g.maxScore = Math.max(g.maxScore, Number(r.score || 0));
+      g.xp += Math.max(10, Math.round((Number(r.score) || 0) * 12 + (Number(r.correctQ) || 0) * 5 + (Number(r.stars) || 0) * 4));
+    });
+
+    const ranked = Object.values(byStu).sort((a, b) => b.xp - a.xp || b.maxScore - a.maxScore || b.stars - a.stars);
+    const getAv = k => (k === myUname ? getCustomProfile() : (avMap[k] || { preset: AVATAR_PRESETS[Math.abs(k.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_PRESETS.length].id }));
+
+    const podSlot = (idx, cls, medalNum) => {
+      const item = ranked[idx];
+      if (!item) return `<div class="v63-pod-col ${cls} opacity-40"><div class="text-xs font-bold text-slate-400">Trống</div><div class="v63-pod-base"><span class="text-lg">#${medalNum}</span></div></div>`;
+      const av = getAv(item.key);
+      return `
+        <div class="v63-pod-col ${cls}">
+          ${renderAvatarHtml(av, idx === 0 ? 58 : 48)}
+          <div class="font-black text-slate-800 text-xs truncate max-w-[110px]" title="${esc(item.name)}">${esc(item.name)}</div>
+          <div class="text-[11px] font-extrabold text-indigo-600">💎 ${item.xp} XP</div>
+          <div class="v63-pod-base">
+            <span class="text-xl leading-none">${medalNum}</span>
+            <span class="text-[10px] opacity-90">⭐ ${item.stars}</span>
+          </div>
+        </div>`;
+    };
+
+    const podiumHtml = ranked.length
+      ? `<div class="v63-podium">${podSlot(1, 'v63-pod-2', '2')}${podSlot(0, 'v63-pod-1', '1')}${podSlot(2, 'v63-pod-3', '3')}</div>`
+      : `<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200 my-2">Tuần mới đã bắt đầu! Hãy làm 1 bài ôn luyện để lên ngôi đầu bảng nhé 🏆</div>`;
+
+    const myRankIdx = ranked.findIndex(r => r.key === myUname);
+    let gapBanner = '';
+    if (myRankIdx >= 3 && ranked[2]) {
+      const gap = Math.max(1, ranked[2].xp - ranked[myRankIdx].xp);
+      gapBanner = `<div class="mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-800 flex items-center justify-between"><span>🔥 Em đang hạng #${myRankIdx + 1} · Còn thiếu <b>${gap} XP</b> để vào Top 3!</span><button type="button" onclick="window.v63QuickStartPractice()" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px]">Cày XP ngay</button></div>`;
+    }
+
+    const restRows = ranked.slice(3, 12).map((item, idx) => {
+      const rank = idx + 4;
+      const isMe = item.key === myUname;
+      const av = getAv(item.key);
+      return `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-sky-50 border-sky-300 ring-2 ring-sky-200' : 'bg-white border-slate-100'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 text-center font-black text-xs text-slate-500">#${rank}</span>
+            ${renderAvatarHtml(av, 32)}
+            <div class="min-w-0">
+              <div class="font-black text-xs text-slate-800 truncate">${esc(item.name)}${isMe ? ' <span class="text-sky-600">(Bạn)</span>' : ''}${item.className ? ` <span class="text-slate-400 font-bold">· ${esc(item.className)}</span>` : ''}</div>
+              ${av.title ? `<div class="text-[10px] font-bold text-amber-700">${esc(av.title)}</div>` : ''}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs font-black text-indigo-700">💎 ${item.xp} XP</div>
+            <div class="text-[10px] font-bold text-slate-400">Cao nhất ${item.maxScore.toFixed(1)}đ · ⭐ ${item.stars}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const subjSelect = activeLbTab === 'subject'
+      ? `<select onchange="window.v63SetLbSubject(this.value)" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50">
+          <option value="ALL">Tất cả các môn</option>
+          ${subjects.map(s => `<option value="${esc(s)}" ${activeLbSubject === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+        </select>` : '';
+
+    return `
+      <div class="v63-section-card" id="v63LeaderboardCard">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="font-black text-slate-800 text-base flex items-center gap-1.5"><span>🏆</span> Bảng Xếp Hạng Thi Đua</h3>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="window.v63SetLbTab('week')" class="px-2.5 py-1 rounded-lg text-xs font-black transition ${activeLbTab === 'week' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Tuần này</button>
+            <button type="button" onclick="window.v63SetLbTab('subject')" class="px-2.5 py-1 rounded-lg text-xs font-black transition ${activeLbTab === 'subject' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Theo môn</button>
+            <button type="button" onclick="window.v63SetLbTab('all')" class="px-2.5 py-1 rounded-lg text-xs font-black transition ${activeLbTab === 'all' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}">Tổng XP</button>
+            ${subjSelect}
+            <button type="button" onclick="window.__v58ForceLeaderboard=true;window.v46FetchCloudLeaderboard && window.v46FetchCloudLeaderboard(true)" class="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-xs font-black" title="Làm mới BXH">↻</button>
+          </div>
+        </div>
+        ${podiumHtml}
+        ${gapBanner}
+        ${restRows ? `<div class="space-y-1.5 mt-3">${restRows}</div>` : ''}
+      </div>`;
+  }
+
+  function buildOnlineCardHtml() {
+    const stu = getStudent();
+    const myUname = stu && stu.username ? stu.username.toLowerCase() : '';
+    const list = Array.isArray(cachedOnline) ? cachedOnline.filter(p => p && p.role !== 'teacher') : [];
+    const rows = list.length ? list.slice(0, 8).map(p => {
+      const isMe = String(p.username || '').toLowerCase() === myUname;
+      const av = isMe ? getCustomProfile() : {
+        type: p.avatarDataUrl ? 'upload' : 'preset',
+        preset: p.avatarPreset || 'owl',
+        dataUrl: p.avatarDataUrl || '',
+        frame: p.avatarFrame || 'none'
+      };
+      const statusTxt = p.status === 'in_exam' ? `Đang luyện ${p.subject || 'đề'}` : 'Đang trực tuyến';
+      return `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-2 min-w-0">
+            ${renderAvatarHtml(av, 32)}
+            <div class="min-w-0">
+              <div class="font-black text-xs text-slate-800 truncate">${esc(p.fullName || p.username)}${isMe ? ' (Bạn)' : ''}</div>
+              <div class="text-[10px] font-bold ${p.status === 'in_exam' ? 'text-amber-600' : 'text-emerald-600'} truncate">● ${esc(statusTxt)}</div>
+            </div>
+          </div>
+          ${!isMe ? `<button type="button" onclick="window.v63OpenDuelModal('${esc(p.username)}','${esc(p.fullName || p.username)}')" class="px-2.5 py-1 rounded-lg bg-orange-100 hover:bg-orange-200 text-orange-800 text-[11px] font-black shrink-0">⚔️ Đấu</button>` : ''}
+        </div>`;
+    }).join('') : `<div class="text-xs font-bold text-slate-400 text-center py-3 bg-slate-50 rounded-xl">Hiện chưa có bạn khác trực tuyến. Em có thể tạo mã phòng 4 số để rủ bạn vào đấu!</div>`;
+
+    return `
+      <div class="v63-section-card space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-black text-slate-800 text-sm flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span> Đang trực tuyến (${list.length})</h3>
+          <button type="button" onclick="document.getElementById('v54ChatFab')?.click()" class="text-xs font-black text-blue-600 hover:underline">💬 Trao đổi</button>
+        </div>
+        <div class="space-y-1.5">${rows}</div>
+      </div>`;
+  }
+
+  /* ==================== 5. STUDIO TỰ THAY AVATAR & CỬA HÀNG SAO ==================== */
+  let studioTab = 'avatar';
+  function ensureStudioModal() {
+    let m = $('v63StudioModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'v63StudioModal';
+    m.className = 'v63-modal';
+    m.innerHTML = `<div class="v63-modal-box" id="v63StudioBox"></div>`;
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    document.body.appendChild(m);
+    return m;
+  }
+
+  function renderStudioModal() {
+    const m = ensureStudioModal();
+    const box = $('v63StudioBox');
+    const custom = getCustomProfile();
+    const stars = getAvailableStars();
+    const stu = getStudent();
+
+    let bodyHtml = '';
+    if (studioTab === 'avatar') {
+      const presetBtns = AVATAR_PRESETS.map(p => {
+        const active = custom.studentAvatarType !== 'upload' && custom.studentAvatarPreset === p.id;
+        return `
+          <button type="button" onclick="window.v63PickAvatarPreset('${p.id}')" class="p-2.5 rounded-2xl border-2 flex flex-col items-center gap-1 transition ${active ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-200' : 'border-slate-200 bg-white hover:border-sky-300'}">
+            ${renderAvatarHtml({ type: 'preset', preset: p.id, frame: 'none' }, 48)}
+            <span class="text-[11px] font-extrabold text-slate-700 truncate w-full text-center">${esc(p.label)}</span>
+          </button>`;
+      }).join('');
+
+      bodyHtml = `
+        <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-sky-50 border-2 border-sky-100 mb-4">
+          ${renderAvatarHtml(custom, 76)}
+          <div class="flex-1 text-center sm:text-left">
+            <div class="font-black text-slate-800 text-base">${esc(stu ? stu.name : 'Học sinh')}</div>
+            <div class="text-xs font-bold text-slate-500 mt-0.5">Em có thể chọn 1 trong 16 hình có sẵn hoặc tải ảnh của riêng mình từ điện thoại/máy tính (tự nén siêu nhẹ và đồng bộ trên mọi thiết bị).</div>
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2.5">
+              <button type="button" onclick="document.getElementById('v63AvatarFileInput').click()" class="v63-btn-3d v63-btn-blue py-2 px-3.5 text-xs">📷 Tải ảnh của em lên</button>
+              ${custom.studentAvatarType === 'upload' ? `<button type="button" onclick="window.v63PickAvatarPreset('owl')" class="py-2 px-3 rounded-xl bg-white border border-slate-300 text-xs font-extrabold text-slate-600">Dùng lại hình mẫu</button>` : ''}
+              <input type="file" id="v63AvatarFileInput" accept="image/*" hidden onchange="window.v63UploadAvatarFile(this)">
+            </div>
+          </div>
+        </div>
+        <div class="text-xs font-black text-slate-600 mb-2">Hoặc chọn nhanh nhân vật đại diện miễn phí:</div>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">${presetBtns}</div>`;
+    } else if (studioTab === 'frames') {
+      bodyHtml = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${SHOP_FRAMES.map(f => {
+            const owned = f.cost === 0 || custom.unlockedItems.includes('frame:' + f.id);
+            const equipped = custom.studentAvatarFrame === f.id;
+            return `
+              <div class="p-3 rounded-2xl border-2 flex items-center justify-between gap-3 ${equipped ? 'border-emerald-500 bg-emerald-50/60' : 'border-slate-200 bg-white'}">
+                <div class="flex items-center gap-3 min-w-0">
+                  ${renderAvatarHtml({ ...custom, frame: f.id }, 52)}
+                  <div class="min-w-0">
+                    <div class="font-black text-sm text-slate-800">${esc(f.name)}</div>
+                    <div class="text-[11px] font-bold text-slate-500">${esc(f.desc)}</div>
+                  </div>
+                </div>
+                <button type="button" onclick="window.v63BuyOrEquip('frame','${f.id}',${f.cost})" class="px-3 py-2 rounded-xl text-xs font-black shrink-0 ${equipped ? 'bg-emerald-600 text-white' : owned ? 'bg-blue-600 text-white' : 'bg-amber-400 text-amber-950'}">
+                  ${equipped ? '✔ Đang dùng' : owned ? 'Trang bị' : `Đổi ${f.cost} ⭐`}
+                </button>
+              </div>`;
+          }).join('')}
+        </div>`;
+    } else {
+      bodyHtml = `
+        <div class="mb-4">
+          <div class="text-xs font-black text-slate-700 mb-2">🦉 Phụ kiện cho linh vật Cú thông thái:</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            ${SHOP_OWL_HATS.map(h => {
+              const owned = h.cost === 0 || custom.unlockedItems.includes('hat:' + h.id);
+              const equipped = custom.owlAccessory === h.id;
+              return `
+                <button type="button" onclick="window.v63BuyOrEquip('hat','${h.id}',${h.cost})" class="p-3 rounded-2xl border-2 text-center flex flex-col items-center gap-1 ${equipped ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white'}">
+                  <span class="text-2xl">${h.icon}</span>
+                  <span class="text-xs font-black text-slate-800">${esc(h.name)}</span>
+                  <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${equipped ? 'bg-emerald-600 text-white' : owned ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800'}">${equipped ? 'Đang dùng' : owned ? 'Chọn' : `${h.cost} ⭐`}</span>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs font-black text-slate-700 mb-2">🏷️ Danh hiệu gắn cạnh tên trên BXH:</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${SHOP_TITLES.map(t => {
+              const owned = t.cost === 0 || custom.unlockedItems.includes('title:' + t.id);
+              const equipped = custom.studentTitle === t.id;
+              return `
+                <button type="button" onclick="window.v63BuyOrEquip('title','${esc(t.id)}',${t.cost})" class="p-2.5 rounded-xl border-2 flex items-center justify-between ${equipped ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white'}">
+                  <span class="text-xs font-black text-slate-800">${esc(t.name)}</span>
+                  <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${equipped ? 'bg-emerald-600 text-white' : owned ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800'}">${equipped ? 'Đang gắn' : owned ? 'Gắn' : `${t.cost} ⭐`}</span>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    box.innerHTML = `
+      <div class="p-4 bg-gradient-to-r from-sky-500 to-indigo-600 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-black text-base">🎨 Studio Avatar &amp; Cửa Hàng Sao</h3>
+          <p class="text-xs text-sky-100">Số sao khả dụng của em: <b>⭐ ${stars} sao</b></p>
+        </div>
+        <button type="button" onclick="document.getElementById('v63StudioModal').classList.remove('open')" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-black">✕</button>
+      </div>
+      <div class="flex gap-1.5 p-3 bg-slate-50 border-b border-slate-200 shrink-0">
+        <button type="button" onclick="window.v63OpenStudio('avatar')" class="flex-1 py-2 rounded-xl text-xs font-black ${studioTab === 'avatar' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border'}">🎭 Tự đổi Avatar</button>
+        <button type="button" onclick="window.v63OpenStudio('frames')" class="flex-1 py-2 rounded-xl text-xs font-black ${studioTab === 'frames' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border'}">🖼️ Khung Avatar</button>
+        <button type="button" onclick="window.v63OpenStudio('extras')" class="flex-1 py-2 rounded-xl text-xs font-black ${studioTab === 'extras' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border'}">🦉 Phụ kiện &amp; Danh hiệu</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1">${bodyHtml}</div>`;
+    m.classList.add('open');
+  }
+
+  window.v63OpenStudio = tab => { studioTab = tab || 'avatar'; renderStudioModal(); };
+  window.v63PickAvatarPreset = id => {
+    saveCustomProfile({ studentAvatarType: 'preset', studentAvatarPreset: id });
+    renderStudioModal();
+    if (typeof showToast === 'function') showToast('Đã cập nhật Avatar mới của em! 🎨', 'success');
+  };
+  window.v63UploadAvatarFile = input => {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement('canvas');
+        const sz = 128;
+        cv.width = sz; cv.height = sz;
+        const ctx = cv.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, sz, sz);
+        let dataUrl = cv.toDataURL('image/webp', 0.72);
+        if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 20000) {
+          dataUrl = cv.toDataURL('image/jpeg', 0.68);
+        }
+        if (dataUrl.length > 22000) {
+          dataUrl = cv.toDataURL('image/jpeg', 0.45);
+        }
+        saveCustomProfile({ studentAvatarType: 'upload', studentAvatarDataUrl: dataUrl });
+        renderStudioModal();
+        if (typeof showToast === 'function') showToast('Đã thay ảnh đại diện riêng của em thành công! ✨', 'success');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  };
+
+  window.v63BuyOrEquip = (cat, id, cost) => {
+    const custom = getCustomProfile();
+    const key = `${cat}:${id}`;
+    const owned = cost === 0 || custom.unlockedItems.includes(key);
+    const patch = {};
+    if (!owned) {
+      const avail = getAvailableStars();
+      if (avail < cost) {
+        if (typeof showToast === 'function') showToast(`Em cần thêm ${cost - avail} ⭐ nữa để đổi món này nhé!`, 'warning');
+        return;
+      }
+      patch.unlockedItems = [...custom.unlockedItems, key];
+      patch.spentStars = (custom.spentStars || 0) + cost;
+      if (window.confetti) confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
+      if (typeof showToast === 'function') showToast(`Đã mở khóa thành công! (-${cost} ⭐) 🎉`, 'success');
+    }
+    if (cat === 'frame') patch.studentAvatarFrame = id;
+    if (cat === 'hat') patch.owlAccessory = id;
+    if (cat === 'title') patch.studentTitle = id;
+    saveCustomProfile(patch);
+    renderStudioModal();
+  };
+
+  /* ==================== 6. GIAI ĐOẠN 2: CHẾ ĐỘ LUYỆN TỪNG CÂU TƯƠNG TÁC + COMBO + 50/50 + SỬA CÂU SAI ==================== */
+  let pState = null;
+
+  function ensurePracticeModal() {
+    let m = $('v63PracticeModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'v63PracticeModal';
+    m.className = 'v63-modal';
+    m.innerHTML = `<div class="v63-practice-shell" id="v63PracticeShell"></div>`;
+    document.body.appendChild(m);
+    return m;
+  }
+
+  // Deterministic PRNG for 1v1 Duel shared questions
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function seededShuffle(arr, seed) {
+    const rng = mulberry32(seed);
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  function startPracticeSession(opts) {
+    const qs = (opts.questions || []).filter(q => q && q.type !== 'essay' && Array.isArray(q.options) && q.options.length >= 2 && q.correctIndex >= 0);
+    if (!qs.length) {
+      if (typeof showToast === 'function') showToast('Đề này chưa có câu trắc nghiệm đủ đáp án để luyện từng câu. Em chọn "Thi thử" nhé!', 'warning');
+      return;
+    }
+    pState = {
+      mode: opts.mode || 'practice', // 'practice' | 'repair' | 'duel'
+      title: opts.title || 'Ôn luyện nhanh',
+      subject: opts.subject || 'Tổng hợp',
+      duelRoom: opts.duelRoom || null,
+      questions: qs.map(q => (typeof cloneAndShuffleQuestion === 'function' && opts.mode !== 'duel') ? cloneAndShuffleQuestion(q) : JSON.parse(JSON.stringify(q))),
+      idx: 0,
+      answered: false,
+      chosenIdx: -1,
+      correctCount: 0,
+      combo: 0,
+      maxCombo: 0,
+      xp: 0,
+      eliminated: [],
+      hintShown: false,
+      lifeline5050: opts.mode === 'duel' ? 0 : 2,
+      lifelineHint: opts.mode === 'duel' ? 0 : 3,
+      startTime: Date.now()
+    };
+    ensurePracticeModal().classList.add('open');
+    renderPracticeStep();
+  }
+
+  function renderPracticeStep() {
+    if (!pState) return;
+    const shell = $('v63PracticeShell');
+    const q = pState.questions[pState.idx];
+    const total = pState.questions.length;
+    const custom = getCustomProfile();
+    const isDuel = pState.mode === 'duel';
+
+    const segs = pState.questions.map((_, i) => {
+      const col = i < pState.idx ? '#10b981' : i === pState.idx ? '#2563eb' : '#cbd5e1';
+      return `<span style="flex:1;height:8px;border-radius:99px;background:${col};"></span>`;
+    }).join('');
+
+    const optsHtml = (q.options || []).map((o, oi) => {
+      let cls = '';
+      if (pState.answered) {
+        if (oi === q.correctIndex) cls = 'is-correct';
+        else if (oi === pState.chosenIdx) cls = 'is-wrong';
+      } else if (pState.eliminated.includes(oi)) {
+        cls = 'is-elim';
+      }
+      const badgeXp = (pState.answered && oi === q.correctIndex && oi === pState.chosenIdx)
+        ? `<span class="ml-auto text-xs font-black px-2 py-0.5 rounded-full bg-amber-300 text-amber-950">+${10 + Math.min(20, pState.combo * 5)} XP</span>` : '';
+      return `
+        <button type="button" ${pState.answered ? 'disabled' : ''} onclick="window.v63PracticeChoose(${oi})" class="v63-p-opt ${cls}">
+          <span class="let">${'ABCD'[oi]}</span>
+          <span class="flex-1 leading-snug">${o}</span>
+          ${badgeXp}
+        </button>`;
+    }).join('');
+
+    const isRight = pState.answered && pState.chosenIdx === q.correctIndex;
+    const feedbackHtml = pState.answered ? `
+      <div class="p-3.5 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3 ${isRight ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}">
+        <div class="text-xs sm:text-sm font-bold flex-1 min-w-[200px]">
+          ${isRight ? '🎉 Chính xác!' : `💡 Chưa đúng — Đáp án đúng là <b>${'ABCD'[q.correctIndex]}</b>. (Đã lưu vào mục Sửa câu sai)`}
+          ${q.explanation ? `<div class="text-xs opacity-90 mt-1 font-semibold">${q.explanation}</div>` : ''}
+        </div>
+        <button type="button" onclick="window.v63PracticeNext()" class="v63-btn-3d v63-btn-blue py-2.5 px-5 text-sm shrink-0">
+          ${pState.idx + 1 < total ? 'Câu tiếp theo →' : 'Xem kết quả 🏆'}
+        </button>
+      </div>` : '';
+
+    const hintHtml = (!pState.answered && pState.hintShown) ? `
+      <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">
+        💡 <b>Gợi ý:</b> ${q.explanation ? q.explanation : `Đáp án đúng bắt đầu bằng "${esc(String(q.options[q.correctIndex] || '').replace(/<[^>]+>/g, '').slice(0, 18))}…"`}
+      </div>` : '';
+
+    const owlText = pState.answered
+      ? (isRight ? (pState.combo >= 3 ? `Đỉnh quá! Combo x${pState.combo} 🔥` : 'Tuyệt vời! Tiếp tục nhé!') : 'Không sao, nhớ kỹ câu này nhé!')
+      : (isDuel ? `Phòng #${pState.duelRoom.code} · Cố lên nào! ⚡` : 'Đọc kỹ đề và chọn đáp án đúng nhất nhé!');
+
+    shell.innerHTML = `
+      <!-- TOP BAR -->
+      <div class="bg-white/95 border-2 border-blue-100 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap shadow-sm shrink-0">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.v63ClosePractice()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black">← Thoát</button>
+          <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-black truncate max-w-[220px]">${esc(pState.title)}</span>
+        </div>
+        <div class="flex-1 min-w-[140px] max-w-xs">
+          <div class="flex justify-between text-[11px] font-black text-slate-500 mb-1">
+            <span>Câu ${pState.idx + 1} / ${total}</span>
+            <span>Đúng ${pState.correctCount}</span>
+          </div>
+          <div class="flex gap-1">${segs}</div>
+        </div>
+        <div class="flex items-center gap-2">
+          ${pState.combo >= 2 ? `<span class="v63-pill v63-pill-streak v63-combo-pop py-1 px-3 text-xs">Combo x${pState.combo} 🔥</span>` : ''}
+          <span class="v63-pill v63-pill-xp py-1 px-3 text-xs">+${pState.xp} XP 💎</span>
+        </div>
+      </div>
+
+      <!-- MAIN QUESTION CARD -->
+      <div class="flex-1 overflow-y-auto flex flex-col justify-center">
+        <div class="bg-white border-2 border-blue-100 rounded-3xl p-5 sm:p-7 shadow-lg space-y-5">
+          <div class="flex items-start gap-3">
+            <div class="hidden sm:flex shrink-0">${renderScholarOwlSvg(custom.owlAccessory, 56)}</div>
+            <div class="flex-1 min-w-0">
+              <div class="inline-block px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-black mb-2">${owlText}</div>
+              <div class="text-base sm:text-lg font-black text-slate-900 leading-relaxed img-container">${q.question}</div>
+            </div>
+          </div>
+
+          <div class="v63-p-ans-grid">${optsHtml}</div>
+          ${hintHtml}
+          ${feedbackHtml}
+        </div>
+      </div>
+
+      <!-- BOTTOM POWER-UPS BAR -->
+      <div class="flex items-center justify-center flex-wrap gap-2.5 shrink-0 pb-1">
+        ${!isDuel ? `
+          <button type="button" ${pState.answered || pState.lifeline5050 <= 0 || pState.eliminated.length ? 'disabled' : ''} onclick="window.v63Use5050()" class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-40 text-white text-xs font-black shadow-sm">✂️ 50/50 (${pState.lifeline5050})</button>
+          <button type="button" ${pState.answered || pState.lifelineHint <= 0 || pState.hintShown ? 'disabled' : ''} onclick="window.v63UseHint()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white text-xs font-black shadow-sm">💡 Gợi ý (${pState.lifelineHint})</button>
+          <button type="button" onclick="window.v63SaveHardQ()" class="px-3.5 py-2 rounded-xl bg-purple-500 hover:bg-purple-600 text-white text-xs font-black shadow-sm">⭐ Lưu câu khó</button>
+        ` : `<span class="text-xs font-black text-orange-700 bg-orange-100 px-3 py-1.5 rounded-full">⚔️ Chế độ Đấu trường 1v1 — Không dùng trợ giúp!</span>`}
+      </div>`;
+  }
+
+  window.v63PracticeChoose = optIdx => {
+    if (!pState || pState.answered) return;
+    const q = pState.questions[pState.idx];
+    pState.answered = true;
+    pState.chosenIdx = optIdx;
+    const isRight = optIdx === q.correctIndex;
+    if (isRight) {
+      pState.correctCount++;
+      pState.combo++;
+      pState.maxCombo = Math.max(pState.maxCombo, pState.combo);
+      pState.xp += 10 + Math.min(20, pState.combo * 5);
+      updateDailyQuest({ correct: 1, combo: pState.combo });
+      if (pState.mode === 'repair') {
+        const cleared = markWrongQuestionRight(q);
+        if (cleared && typeof showToast === 'function') showToast('🎉 Đã xóa nợ thành công câu hỏi này!', 'success');
+      }
+      if (pState.combo === 3 || pState.combo === 5 || pState.combo === 10) {
+        if (window.confetti) confetti({ particleCount: 35, spread: 55, origin: { y: 0.7 } });
+        if (typeof window.v45CompanionSay === 'function') window.v45CompanionSay(`Đỉnh quá! Em đạt chuỗi ${pState.combo} câu đúng liên tiếp rồi!`, true);
+      }
+    } else {
+      pState.combo = 0;
+      recordWrongQuestion(q, pState.subject);
+    }
+    renderPracticeStep();
+  };
+
+  window.v63Use5050 = () => {
+    if (!pState || pState.answered || pState.lifeline5050 <= 0) return;
+    const q = pState.questions[pState.idx];
+    const wrongs = q.options.map((_, i) => i).filter(i => i !== q.correctIndex);
+    const toElim = wrongs.sort(() => Math.random() - 0.5).slice(0, 2);
+    pState.eliminated = toElim;
+    pState.lifeline5050--;
+    renderPracticeStep();
+  };
+
+  window.v63UseHint = () => {
+    if (!pState || pState.answered || pState.lifelineHint <= 0) return;
+    pState.hintShown = true;
+    pState.lifelineHint--;
+    renderPracticeStep();
+  };
+
+  window.v63SaveHardQ = () => {
+    if (!pState) return;
+    recordWrongQuestion(pState.questions[pState.idx], pState.subject);
+    if (typeof showToast === 'function') showToast('⭐ Đã lưu câu này vào mục Sửa câu sai để ôn lại!', 'info');
+  };
+
+  window.v63PracticeNext = () => {
+    if (!pState) return;
+    if (pState.idx + 1 < pState.questions.length) {
+      pState.idx++;
+      pState.answered = false;
+      pState.chosenIdx = -1;
+      pState.eliminated = [];
+      pState.hintShown = false;
+      renderPracticeStep();
+    } else {
+      finishPracticeSession();
+    }
+  };
+
+  async function finishPracticeSession() {
+    const total = pState.questions.length;
+    const scoreNum = total ? (pState.correctCount / total) * 10 : 0;
+    const scoreStr = scoreNum.toFixed(1);
+    const timeSec = Math.max(1, Math.round((Date.now() - pState.startTime) / 1000));
+    const earnedStars = scoreNum >= 9 ? 12 : scoreNum >= 7.5 ? 8 : scoreNum >= 5 ? 5 : 2;
+    updateDailyQuest({ sessions: 1, combo: pState.maxCombo });
+
+    // Ghi nhận điểm lên bảng xếp hạng cục bộ + đám mây
+    const stu = getStudent();
+    if (stu) {
+      const rec = {
+        id: 'pr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date: new Date().toISOString(),
+        studentId: stu.id || ('acc_' + stu.username),
+        studentName: stu.name || stu.username,
+        studentClass: stu.className || '',
+        examName: pState.title,
+        subject: pState.subject,
+        score: Number(scoreStr),
+        stars: earnedStars,
+        totalQ: total,
+        correctQ: pState.correctCount
+      };
+      const localRecs = readJSON(LB_LOCAL_KEY, []);
+      localRecs.unshift(rec);
+      writeJSON(LB_LOCAL_KEY, localRecs.slice(0, 300));
+      if (typeof window.v46PushScoreToCloud === 'function') window.v46PushScoreToCloud(rec);
+    }
+
+    if (scoreNum >= 7 && window.confetti) confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
+
+    // Nếu đang ở chế độ Đấu trường 1v1 -> nộp điểm lên phòng và mở màn hình đối đầu!
+    if (pState.mode === 'duel' && pState.duelRoom) {
+      const roomInfo = pState.duelRoom;
+      await submitDuelResult(roomInfo, Number(scoreStr), pState.correctCount, total, timeSec);
+      return;
+    }
+
+    const shell = $('v63PracticeShell');
+    const custom = getCustomProfile();
+    shell.innerHTML = `
+      <div class="flex-1 flex items-center justify-center">
+        <div class="bg-white border-2 border-blue-200 rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center shadow-xl space-y-5">
+          <div class="flex justify-center">${renderScholarOwlSvg(custom.owlAccessory, 84)}</div>
+          <div>
+            <div class="text-xs font-black uppercase tracking-wider text-emerald-600">HOÀN THÀNH PHIÊN ÔN LUYỆN</div>
+            <h3 class="text-2xl font-black text-slate-900 mt-1">${scoreNum >= 8.5 ? 'Xuất sắc quá em ơi! 🏆' : scoreNum >= 6 ? 'Tiến bộ rất tốt! 🚀' : 'Cố gắng thêm chút nữa nhé! 💪'}</h3>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+              <div class="text-2xl font-black text-sky-700">${scoreStr}</div>
+              <div class="text-[11px] font-bold text-slate-500">Điểm / 10</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">
+              <div class="text-2xl font-black text-indigo-700">+${pState.xp}</div>
+              <div class="text-[11px] font-bold text-slate-500">XP nhận được</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+              <div class="text-2xl font-black text-amber-600">+${earnedStars} ⭐</div>
+              <div class="text-[11px] font-bold text-slate-500">Sao thưởng</div>
+            </div>
+          </div>
+          <div class="text-xs font-bold text-slate-600">Đúng <b>${pState.correctCount}/${total}</b> câu · Chuỗi dài nhất: <b>Combo x${pState.maxCombo} 🔥</b> · Thời gian: <b>${Math.floor(timeSec / 60)}p ${timeSec % 60}s</b></div>
+          <div class="flex justify-center gap-3 pt-2">
+            <button type="button" onclick="window.v63ClosePractice()" class="v63-btn-3d v63-btn-green">🏠 Về sảnh chính</button>
+          </div>
+        </div>
+      </div>`;
+    renderStudentHub();
+  }
+
+  window.v63ClosePractice = () => {
+    const m = $('v63PracticeModal');
+    if (m) m.classList.remove('open');
+    pState = null;
+    renderStudentHub();
+  };
+
+  /* ==================== 7. GIAI ĐOẠN 3: ĐẤU TRƯỜNG THÁCH ĐẤU 1v1 ==================== */
+  let activeDuelRoom = null;
+
+  function ensureDuelModal() {
+    let m = $('v63DuelModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'v63DuelModal';
+    m.className = 'v63-modal';
+    m.innerHTML = `<div class="v63-modal-box max-w-xl" id="v63DuelBox"></div>`;
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+    document.body.appendChild(m);
+    return m;
+  }
+
+  async function gasCall(payload) {
+    const url = getCloudUrl();
+    if (!url) return null;
+    try {
+      const r = await fetch(url, { method: 'POST', body: JSON.stringify(payload) });
+      return await r.json();
+    } catch (_) { return null; }
+  }
+
+  window.v63OpenDuelModal = async (inviteUser, inviteName) => {
+    const m = ensureDuelModal();
+    const box = $('v63DuelBox');
+    cachedExams = await readAllExamsDB();
+    const validExams = cachedExams.filter(ex => (ex.questions || []).filter(q => q.type !== 'essay' && q.correctIndex >= 0).length >= 5);
+
+    const examOpts = validExams.length
+      ? validExams.map(ex => `<option value="${esc(ex.id)}">${esc(ex.name)} (${(ex.questions || []).filter(q => q.type !== 'essay' && q.correctIndex >= 0).length} câu TN)</option>`).join('')
+      : `<option value="">(Chưa có đề trắc nghiệm trên máy)</option>`;
+
+    box.innerHTML = `
+      <div class="p-4 bg-gradient-to-r from-orange-500 to-rose-500 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-black text-base">⚔️ Đấu Trường Thách Đấu 1v1</h3>
+          <p class="text-xs text-orange-100">Cùng làm chung 10 câu hỏi giống hệt nhau · Ai điểm cao &amp; nhanh hơn sẽ thắng!</p>
+        </div>
+        <button type="button" onclick="document.getElementById('v63DuelModal').classList.remove('open')" class="w-8 h-8 rounded-full bg-white/20 font-black">✕</button>
+      </div>
+      <div class="p-5 space-y-5 overflow-y-auto">
+        ${inviteName ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-black text-amber-900">🎯 Đang tạo phòng mời bạn <b>${esc(inviteName)}</b> cùng thách đấu!</div>` : ''}
+        <!-- TẠO PHÒNG MỚI -->
+        <div class="p-4 rounded-2xl bg-orange-50/70 border-2 border-orange-200 space-y-3">
+          <div class="font-black text-sm text-orange-900">1. Tạo phòng thách đấu mới</div>
+          <select id="v63DuelExamSel" class="w-full p-2.5 rounded-xl border-2 border-orange-200 bg-white text-xs font-bold text-slate-800">${examOpts}</select>
+          <div class="flex items-center gap-2">
+            <select id="v63DuelCountSel" class="p-2.5 rounded-xl border-2 border-orange-200 bg-white text-xs font-bold text-slate-700">
+              <option value="10">10 câu tốc độ</option>
+              <option value="15">15 câu thử thách</option>
+            </select>
+            <button type="button" onclick="window.v63CreateDuelRoom('${esc(inviteUser || '')}','${esc(inviteName || '')}')" class="flex-1 v63-btn-3d v63-btn-orange py-2.5 text-xs">⚡ Tạo phòng &amp; Vào đấu</button>
+          </div>
+        </div>
+
+        <!-- VÀO PHÒNG BẰNG MÃ 4 SỐ -->
+        <div class="p-4 rounded-2xl bg-sky-50/70 border-2 border-sky-200 space-y-3">
+          <div class="font-black text-sm text-sky-900">2. Nhập mã phòng của bạn bè</div>
+          <div class="flex gap-2">
+            <input id="v63DuelJoinInput" type="text" maxlength="10" placeholder="Nhập mã 4 số (VD: 4829)..." class="flex-1 px-3.5 py-2.5 rounded-xl border-2 border-sky-200 bg-white text-sm font-black uppercase tracking-widest text-slate-800 outline-none focus:border-blue-500">
+            <button type="button" onclick="window.v63JoinDuelRoom()" class="v63-btn-3d v63-btn-blue py-2.5 px-5 text-xs">Vào đấu →</button>
+          </div>
+        </div>
+      </div>`;
+    m.classList.add('open');
+  };
+
+  window.v63CreateDuelRoom = async (inviteUser, inviteName) => {
+    const exId = $('v63DuelExamSel')?.value;
+    const qCount = Number($('v63DuelCountSel')?.value) || 10;
+    const ex = cachedExams.find(x => x.id === exId);
+    if (!ex) return showToast('Vui lòng chọn môn có câu hỏi trắc nghiệm!', 'warning');
+    const stu = getStudent();
+    const custom = getCustomProfile();
+    const seed = Math.floor(100000 + Math.random() * 899999);
+    const st = subjectStyleOf(ex.name);
+
+    let room = null;
+    const resp = await gasCall({
+      action: 'createChallenge',
+      username: stu ? stu.username : 'guest',
+      fullName: stu ? stu.name : 'Học sinh',
+      className: stu ? stu.className : '',
+      avatarPreset: custom.studentAvatarPreset,
+      avatarFrame: custom.studentAvatarFrame,
+      avatarDataUrl: custom.studentAvatarType === 'upload' ? custom.studentAvatarDataUrl : '',
+      examId: ex.id,
+      examName: ex.name,
+      subject: st.badge,
+      seed,
+      qCount
+    });
+
+    if (resp && resp.ok && resp.room) {
+      room = resp.room;
+      room.isCloud = true;
+    } else {
+      // Dự phòng nếu giáo viên chưa cập nhật Apps Script v5.7: tạo mã phòng cục bộ kèm seed
+      room = {
+        code: String(seed).slice(0, 4),
+        seed,
+        examId: ex.id,
+        examName: ex.name,
+        subject: st.badge,
+        qCount,
+        isCloud: false,
+        players: {}
+      };
+    }
+
+    activeDuelRoom = room;
+    // Tự gửi lời mời qua phòng chat nếu có kết nối
+    if (room.isCloud && getCloudUrl() && stu && stu.username) {
+      gasCall({
+        action: 'sendChat',
+        role: 'student',
+        username: stu.username,
+        password: stu.password || '',
+        fullName: stu.name,
+        className: stu.className || '',
+        toUser: inviteUser || 'all',
+        toName: inviteName || 'Cả lớp',
+        text: `⚔️ Mình vừa mở phòng Thách đấu 1v1 môn "${ex.name}" (${qCount} câu)! Nhập mã phòng ${room.code} vào đấu ngay nhé!`
+      });
+    }
+
+    $('v63DuelModal')?.classList.remove('open');
+    const pool = (ex.questions || []).filter(q => q.type !== 'essay' && q.correctIndex >= 0);
+    const deck = seededShuffle(pool, room.seed).slice(0, room.qCount);
+    if (typeof showToast === 'function') showToast(`⚔️ Đã tạo phòng #${room.code}! Bắt đầu làm bài!`, 'success');
+    startPracticeSession({ mode: 'duel', title: `⚔️ Phòng #${room.code} · ${ex.name}`, subject: st.badge, duelRoom: room, questions: deck });
+  };
+
+  window.v63JoinDuelRoom = async () => {
+    const code = ($('v63DuelJoinInput')?.value || '').trim().toUpperCase();
+    if (!code) return showToast('Em hãy nhập mã phòng 4 số nhé!', 'warning');
+    const stu = getStudent();
+    const custom = getCustomProfile();
+    const resp = await gasCall({
+      action: 'joinChallenge',
+      code,
+      username: stu ? stu.username : 'guest',
+      fullName: stu ? stu.name : 'Học sinh',
+      className: stu ? stu.className : '',
+      avatarPreset: custom.studentAvatarPreset,
+      avatarFrame: custom.studentAvatarFrame,
+      avatarDataUrl: custom.studentAvatarType === 'upload' ? custom.studentAvatarDataUrl : ''
+    });
+    if (!resp || !resp.ok || !resp.room) {
+      return showToast((resp && resp.error) || 'Không tìm thấy phòng thách đấu! Hãy kiểm tra mã 4 số hoặc bảo giáo viên cập nhật Apps Script v5.7.', 'error');
+    }
+    const room = resp.room;
+    room.isCloud = true;
+    activeDuelRoom = room;
+    cachedExams = await readAllExamsDB();
+    const ex = cachedExams.find(x => x.id === room.examId || x.name === room.examName) || cachedExams[0];
+    if (!ex) return showToast('Máy em chưa có đề này, bấm "↻ Cập nhật đề" trước nhé!', 'warning');
+    const pool = (ex.questions || []).filter(q => q.type !== 'essay' && q.correctIndex >= 0);
+    const deck = seededShuffle(pool, room.seed).slice(0, room.qCount);
+    $('v63DuelModal')?.classList.remove('open');
+    startPracticeSession({ mode: 'duel', title: `⚔️ Phòng #${room.code} · ${ex.name}`, subject: room.subject, duelRoom: room, questions: deck });
+  };
+
+  async function submitDuelResult(room, score, correct, total, timeSec) {
+    const stu = getStudent();
+    const custom = getCustomProfile();
+    const uname = stu ? stu.username : 'guest';
+    let finalRoom = room;
+    if (room.isCloud) {
+      const resp = await gasCall({
+        action: 'submitChallenge',
+        code: room.code,
+        username: uname,
+        fullName: stu ? stu.name : 'Học sinh',
+        className: stu ? stu.className : '',
+        avatarPreset: custom.studentAvatarPreset,
+        avatarFrame: custom.studentAvatarFrame,
+        avatarDataUrl: custom.studentAvatarType === 'upload' ? custom.studentAvatarDataUrl : '',
+        score, correct, total, timeSec
+      });
+      if (resp && resp.ok && resp.room) finalRoom = resp.room;
+    } else {
+      finalRoom.players[uname] = { username: uname, fullName: stu ? stu.name : 'Bạn', score, correct, total, timeSec, finished: true, avatarPreset: custom.studentAvatarPreset, avatarFrame: custom.studentAvatarFrame, avatarDataUrl: custom.studentAvatarDataUrl };
+    }
+    activeDuelRoom = finalRoom;
+    renderDuelFaceoff(finalRoom);
+  }
+
+  function renderDuelFaceoff(room) {
+    const shell = $('v63PracticeShell');
+    if (!shell) return;
+    const players = Object.values(room.players || {}).sort((a, b) => {
+      if (a.finished && !b.finished) return -1;
+      if (!a.finished && b.finished) return 1;
+      return (Number(b.score) || 0) - (Number(a.score) || 0) || (Number(a.timeSec) || 9999) - (Number(b.timeSec) || 9999);
+    });
+    const rowsHtml = players.map((p, i) => {
+      const av = { type: p.avatarDataUrl ? 'upload' : 'preset', preset: p.avatarPreset || 'owl', dataUrl: p.avatarDataUrl || '', frame: p.avatarFrame || 'none' };
+      const crown = (i === 0 && p.finished && players.filter(x => x.finished).length >= 2) ? '👑 Thắng cuộc!' : p.finished ? '✔ Đã về đích' : '⏳ Đang làm bài…';
+      return `
+        <div class="p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 ${i === 0 && p.finished ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'}">
+          <div class="flex items-center gap-3 min-w-0">
+            ${renderAvatarHtml(av, 48)}
+            <div class="text-left min-w-0">
+              <div class="font-black text-sm text-slate-800 truncate">${esc(p.fullName)}</div>
+              <div class="text-xs font-extrabold ${i === 0 ? 'text-amber-700' : 'text-slate-500'}">${crown}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            ${p.finished ? `<div class="text-xl font-black text-indigo-700">${Number(p.score).toFixed(1)}đ</div><div class="text-[11px] font-bold text-slate-500">${p.correct}/${p.total} câu · ${p.timeSec}s</div>` : '<span class="text-xs font-bold text-slate-400">Chờ…</span>'}
+          </div>
+        </div>`;
+    }).join('');
+
+    shell.innerHTML = `
+      <div class="flex-1 flex items-center justify-center">
+        <div class="bg-white border-2 border-orange-200 rounded-3xl p-6 max-w-lg w-full text-center shadow-xl space-y-4">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100 text-orange-800 text-xs font-black">⚔️ PHÒNG THÁCH ĐẤU #${esc(room.code)}</div>
+          <h3 class="text-xl font-black text-slate-900">${esc(room.examName)}</h3>
+          <div class="text-xs font-bold text-slate-500">Đọc mã phòng <b class="text-orange-600 text-base tracking-widest">${esc(room.code)}</b> cho bạn bè nhập vào để so điểm trực tiếp!</div>
+          <div class="space-y-2.5">${rowsHtml}</div>
+          <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+            ${room.isCloud ? `<button type="button" onclick="window.v63RefreshDuelRoom('${esc(room.code)}')" class="v63-btn-3d v63-btn-blue py-2.5 px-4 text-xs">↻ Cập nhật kết quả đối thủ</button>` : ''}
+            <button type="button" onclick="window.v63ClosePractice()" class="v63-btn-3d v63-btn-green py-2.5 px-5 text-xs">🏠 Về sảnh chính</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  window.v63RefreshDuelRoom = async code => {
+    const url = getCloudUrl();
+    if (!url) return;
+    try {
+      const r = await fetch(url + '?action=getChallenge&code=' + encodeURIComponent(code));
+      const j = await r.json();
+      if (j && j.ok && j.room) {
+        j.room.isCloud = true;
+        renderDuelFaceoff(j.room);
+      }
+    } catch (_) {}
+  };
+
+  /* ==================== 8. CÁC HÀNH ĐỘNG SẢNH CHÍNH & HOOK ĐỒNG BỘ ==================== */
+  window.v63SetLbTab = tab => { activeLbTab = tab; renderStudentHub(); };
+  window.v63SetLbSubject = s => { activeLbSubject = s; renderStudentHub(); };
+  window.v63ToggleClassicBank = () => { showClassicBank = !showClassicBank; renderStudentHub(); };
+  window.v63ToggleTimedSets = () => {
+    showClassicBank = true;
+    renderStudentHub();
+    const sets = $('examSetsCard');
+    if (sets) sets.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  window.v63OwlCheer = () => {
+    const stu = getStudent();
+    const name = stu ? stu.name : 'em';
+    const lines = [
+      `Cố lên ${name} nhé! Mỗi ngày ôn một chút là điểm cao vèo vèo ngay!`,
+      `${name} giỏi lắm! Hôm nay thử chinh phục chuỗi Combo 5 câu đúng xem nào!`,
+      `Đừng ngại câu khó nhé ${name}, cứ bấm Sửa câu sai là nhớ lâu cực kỳ luôn!`
+    ];
+    const msg = lines[Math.floor(Math.random() * lines.length)];
+    if (typeof window.v45CompanionSay === 'function') window.v45CompanionSay(msg, true);
+    else if (typeof showToast === 'function') showToast('🦉 ' + msg, 'info');
+  };
+
+  window.v63ClaimDailyChest = () => {
+    const q = getDailyQuestState();
+    if (q.chestClaimed) return;
+    q.chestClaimed = true;
+    writeJSON(DAILY_PREFIX + getUserKey(), q);
+    addBonusStars(30);
+    if (window.confetti) confetti({ particleCount: 100, spread: 85, origin: { y: 0.6 } });
+    if (typeof showToast === 'function') showToast('🎁 Chúc mừng! Em mở rương nhận thưởng +30 ⭐!', 'success');
+    renderStudentHub();
+  };
+
+  window.v63StartPracticeExam = async examId => {
+    cachedExams = await readAllExamsDB();
+    const ex = cachedExams.find(x => x.id === examId);
+    if (!ex) return;
+    const pool = (ex.questions || []).filter(q => q.type !== 'essay' && q.correctIndex >= 0);
+    const picked = pool.sort(() => Math.random() - 0.5).slice(0, Math.min(15, pool.length));
+    const st = subjectStyleOf(ex.name);
+    startPracticeSession({ mode: 'practice', title: ex.name, subject: st.badge, questions: picked });
+  };
+
+  window.v63QuickStartPractice = async () => {
+    cachedExams = await readAllExamsDB();
+    const first = cachedExams.find(ex => (ex.questions || []).some(q => q.type !== 'essay' && q.correctIndex >= 0));
+    if (!first) {
+      if (typeof showToast === 'function') showToast('Chưa có đề trên máy. Em bấm "↻ Cập nhật đề" nhé!', 'warning');
+      return;
+    }
+    window.v63StartPracticeExam(first.id);
+  };
+
+  window.v63StartRepairWrong = () => {
+    const bank = getWrongBank();
+    if (!bank.length) {
+      if (typeof showToast === 'function') showToast('🎉 Tuyệt vời! Em hiện không có câu nào làm sai cần sửa!', 'success');
+      return;
+    }
+    const qs = bank.map(x => x.q).slice(0, 15);
+    startPracticeSession({ mode: 'repair', title: '🔧 Sửa câu hay sai', subject: 'Sửa câu sai', questions: qs });
+  };
+
+  window.v63OpenTimedExam = async examId => {
+    cachedExams = await readAllExamsDB();
+    const ex = cachedExams.find(x => x.id === examId);
+    if (!ex || !Array.isArray(ex.questions)) return;
+    window.__qs = ex.questions;
+    if (typeof parsedQuestions !== 'undefined') parsedQuestions = ex.questions;
+    window.__v54CurrentExam = { id: ex.id, name: ex.name, n: ex.questions.length };
+    if (typeof generateExamSets === 'function') generateExamSets();
+    showClassicBank = true;
+    renderStudentHub();
+    const sets = $('examSetsCard');
+    if (sets) sets.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (typeof showToast === 'function') showToast(`Đã mở đề "${ex.name}" — Em chọn 1 trong 3 bộ đề để bấm giờ thi thử!`, 'success');
+  };
+
+  // Can thiệp nhẹ fetch để:
+  // 1) Đính kèm avatar của học sinh vào payload heartbeat gửi lên Apps Script v5.7
+  // 2) Hứng avatars map + danh sách online từ phản hồi Cloud để hiển thị Avatar thật trên BXH & Trực tuyến!
+  const prevFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+      if (url.includes('script.google.com/macros/s/') && init && typeof init.body === 'string' && init.body.includes('"heartbeat"')) {
+        const parsed = JSON.parse(init.body);
+        if (parsed && parsed.action === 'heartbeat') {
+          const custom = getCustomProfile();
+          parsed.avatarPreset = custom.studentAvatarPreset || 'owl';
+          parsed.avatarFrame = custom.studentAvatarFrame || 'none';
+          parsed.studentTitle = custom.studentTitle || '';
+          if (custom.studentAvatarType === 'upload' && custom.studentAvatarDataUrl && custom.studentAvatarDataUrl.length <= 18000) {
+            parsed.avatarDataUrl = custom.studentAvatarDataUrl;
+          }
+          init = Object.assign({}, init, { body: JSON.stringify(parsed) });
+        }
+      }
+      const res = await prevFetch(input, init);
+      if (url.includes('script.google.com/macros/s/') && res && res.ok) {
+        res.clone().json().then(j => {
+          if (!j || typeof j !== 'object') return;
+          let changed = false;
+          if (j.avatars && typeof j.avatars === 'object') {
+            const old = readJSON(AVATAR_MAP_KEY, {});
+            writeJSON(AVATAR_MAP_KEY, Object.assign(old, j.avatars));
+            changed = true;
+          }
+          if (Array.isArray(j.online)) {
+            cachedOnline = j.online;
+            changed = true;
+          }
+          if (changed && isStudentMode()) renderStudentHub();
+        }).catch(() => {});
+      }
+      return res;
+    } catch (_) {
+      return prevFetch(input, init);
+    }
+  };
+
+  // Hook vào luồng nộp bài thi thử cổ điển để tự lưu câu sai vào kho Sửa câu sai + cập nhật nhiệm vụ ngày
+  if (typeof window.submitQuiz === 'function' && !window.submitQuiz.__v63) {
+    const origSq = window.submitQuiz;
+    const wrappedSq = function () {
+      try {
+        if (typeof quizState !== 'undefined' && quizState.activeSet) {
+          const qs = quizState.activeSet.questions || [];
+          const ua = quizState.userAnswers || [];
+          const subj = (window.__v54CurrentExam && window.__v54CurrentExam.name) || 'Tổng hợp';
+          let rightCnt = 0;
+          qs.forEach((q, i) => {
+            if (q && q.type !== 'essay' && q.correctIndex >= 0) {
+              if (ua[i] === q.correctIndex) rightCnt++;
+              else recordWrongQuestion(q, subj);
+            }
+          });
+          updateDailyQuest({ sessions: 1, correct: rightCnt });
+        }
+      } catch (_) {}
+      const r = origSq.apply(this, arguments);
+      setTimeout(renderStudentHub, 350);
+      return r;
+    };
+    wrappedSq.__v63 = true;
+    window.submitQuiz = wrappedSq;
+  }
+
+  // Lắng nghe mọi sự kiện thay đổi phiên đăng nhập, điểm số, kho đề và chế độ giáo viên/học sinh
+  ['thithu:progress-saved', 'thithu:session-changed', 'thithu:exam-saved'].forEach(ev => {
+    window.addEventListener(ev, () => setTimeout(renderStudentHub, 180));
+  });
+  const origRenderDash = window.v45RenderStudentDashboard;
+  if (typeof origRenderDash === 'function' && !origRenderDash.__v63) {
+    const wDash = function () {
+      const r = origRenderDash.apply(this, arguments);
+      setTimeout(renderStudentHub, 60);
+      return r;
+    };
+    wDash.__v63 = true;
+    window.v45RenderStudentDashboard = wDash;
+  }
+
+  new MutationObserver(() => {
+    if (isStudentMode()) renderStudentHub();
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(renderStudentHub, 250));
+  else setTimeout(renderStudentHub, 250);
 })();
 </script>
 
