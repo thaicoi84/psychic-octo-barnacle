@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="6.3-v25-gamified-student-hub-avatar-duel">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="6.4-v26-lively-ai-voice-sfx-bilingual">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9803,9 +9803,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <div>
         <label class="block text-xs font-extrabold text-slate-700 mb-1">Nhịp độ giọng nói:</label>
         <select id="v45CompRateSelect" class="w-full px-3 py-2 rounded-xl border-2 border-sky-200 text-xs font-extrabold text-slate-800 bg-white outline-none focus:border-sky-500">
-          <option value="0.94">🐢 Chậm rãi, truyền cảm</option>
-          <option value="1.02" selected>✨ Tự nhiên, cân đối (Khuyên dùng)</option>
-          <option value="1.10">⚡ Tươi vui, nhanh nhẹn</option>
+          <option value="1.04">✨ Tự nhiên, rõ chữ</option>
+          <option value="1.12" selected>🌟 Tươi vui, nhanh nhẹn (Khuyên dùng)</option>
+          <option value="1.20">⚡ Siêu năng động (Đấu trường)</option>
         </select>
       </div>
     </div>
@@ -10155,12 +10155,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function getCompConfig() {
     const saved = readJSON(COMP_KEY, null);
     if (saved) {
-      // Tự động nâng cấp cấu hình bản cũ ('ai') lên 'gemini'
-      const normalized = { ...saved, engine: (!saved.engine || saved.engine === 'ai') ? 'gemini' : saved.engine, geminiVoice: saved.geminiVoice || 'auto' };
+      // Tự động nâng cấp 1 lần các cấu hình cũ có nhịp độ chậm (<= 1.02) lên giọng Leda tươi vui, nhanh nhẹn (1.12x)
+      const normalized = {
+        ...saved,
+        engine: (!saved.engine || saved.engine === 'ai') ? 'gemini' : saved.engine,
+        geminiVoice: saved.geminiVoice || 'Leda'
+      };
+      if (!normalized.v64VoiceUpgraded) {
+        normalized.v64VoiceUpgraded = true;
+        if (!normalized.rate || Number(normalized.rate) < 1.05) normalized.rate = 1.12;
+        if (!normalized.voice || normalized.voice === 'warm') normalized.voice = 'cheerful';
+        if (!normalized.geminiVoice || normalized.geminiVoice === 'auto') normalized.geminiVoice = 'Leda';
+        try { writeJSON(COMP_KEY, normalized); } catch (_) {}
+      }
       if (normalized.charId === 'custom' && normalized.customImage) return normalized;
       if (CHARACTERS.some(c => c.id === normalized.charId)) return normalized;
     }
-    return { charId: 'fox', name: 'Milo', voice: 'cheerful', engine: 'gemini', geminiVoice: 'auto', rate: 1.02 };
+    return { charId: 'fox', name: 'Milo', voice: 'cheerful', engine: 'gemini', geminiVoice: 'Leda', rate: 1.12, v64VoiceUpgraded: true };
   }
   function saveCompConfig(cfg) { writeJSON(COMP_KEY, cfg); }
   function isVoiceOn() { return localStorage.getItem(VOICE_ON_KEY) !== '0'; }
@@ -10280,7 +10291,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const chunks = [];
     sentences.forEach(sent => {
       if (sent.length <= 150) {
-        chunks.push({ text: sent, pause: /[.!?]$/.test(sent) ? 210 : 120 });
+        chunks.push({ text: sent, pause: /[.!?]$/.test(sent) ? 55 : 35 });
       } else {
         const sub = sent.split(/(?<=[,;:])\s+/);
         let buf = '';
@@ -10288,7 +10299,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           if ((buf + ' ' + part).trim().length <= 150) {
             buf = (buf ? buf + ' ' : '') + part;
           } else {
-            if (buf) chunks.push({ text: buf, pause: 110 });
+            if (buf) chunks.push({ text: buf, pause: 35 });
             if (part.length <= 150) buf = part;
             else {
               const words = part.split(/\s+/);
@@ -10301,7 +10312,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             }
           }
         });
-        if (buf) chunks.push({ text: buf, pause: 210 });
+        if (buf) chunks.push({ text: buf, pause: 55 });
       }
     });
     return chunks.filter(c => c.text.trim());
@@ -10426,11 +10437,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   function computeEffectiveRate(cfg) {
-    let base = Number(cfg.rate) || 1.02;
-    if (base > 1.18) base = 1.10;
-    if (cfg.voice === 'warm') return Math.max(0.90, base - 0.03);
-    if (cfg.voice === 'cheerful' || cfg.voice === 'child') return Math.min(1.14, base + 0.04);
-    if (cfg.voice === 'energetic' || cfg.voice === 'male') return Math.min(1.15, base + 0.05);
+    if (cfg && cfg.lang === 'en') {
+      return cfg.speedMode === 'slow' ? 0.78 : 1.02;
+    }
+    let base = Number(cfg && cfg.rate) || 1.12;
+    if (base < 1.04) base = 1.08;
+    if (base > 1.26) base = 1.22;
+    if (cfg && cfg.voice === 'warm') return Math.max(1.04, base - 0.02);
+    if (cfg && (cfg.voice === 'cheerful' || cfg.voice === 'child')) return Math.min(1.24, base + 0.03);
+    if (cfg && (cfg.voice === 'energetic' || cfg.voice === 'male')) return Math.min(1.26, base + 0.06);
     return base;
   }
 
@@ -10458,8 +10473,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
         const item = chunks[idx++];
         const utt = new SpeechSynthesisUtterance(item.text);
-        utt.lang = 'vi-VN';
-        if (chosenVoice) utt.voice = chosenVoice;
+        if (cfg && cfg.lang === 'en') {
+          utt.lang = 'en-US';
+          const allV = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : [];
+          const enV = allV.find(v => /aria|jenny|google us english|samantha/i.test(v.name || '') && /^en/i.test(v.lang || ''))
+            || allV.find(v => /^en[-_]US/i.test(v.lang || ''))
+            || allV.find(v => /^en/i.test(v.lang || ''));
+          if (enV) utt.voice = enV;
+        } else {
+          utt.lang = 'vi-VN';
+          if (chosenVoice) utt.voice = chosenVoice;
+        }
 
         let pitch = 1.0;
         if (!isNeural) {
@@ -10584,10 +10608,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   async function speakWithGeminiTts(normalized, cfg, myId, onFallback, onAutoplayBlocked) {
+    const lang = cfg && cfg.lang === 'en' ? 'en' : 'vi';
+    const speedMode = cfg && cfg.speedMode === 'slow' ? 'slow' : 'normal';
     const style = ['warm', 'cheerful', 'energetic'].includes(cfg.voice) ? cfg.voice : 'cheerful';
-    const voiceName = (cfg.geminiVoice && cfg.geminiVoice !== 'auto') ? cfg.geminiVoice : '';
+    const voiceName = lang === 'en' ? 'Kore' : ((cfg.geminiVoice && cfg.geminiVoice !== 'auto') ? cfg.geminiVoice : 'Leda');
     const rate = computeEffectiveRate(cfg);
-    const cacheKey = `${style}|${voiceName}|${normalized}`;
+    const cacheKey = `${lang}|${speedMode}|${style}|${voiceName}|${normalized}`;
 
     const playBlobUrl = (blobUrl) => {
       if (myId !== speakQueueId) return;
@@ -10598,7 +10624,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       audio.muted = false;
       audio.volume = 1.0;
       audio.src = blobUrl;
-      audio.playbackRate = Math.max(0.90, Math.min(1.16, rate));
+      audio.playbackRate = lang === 'en' ? (speedMode === 'slow' ? 0.84 : 1.03) : Math.max(1.02, Math.min(1.26, rate));
       try {
         audio.preservesPitch = true;
         audio.mozPreservesPitch = true;
@@ -10660,7 +10686,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const res = await fetch(GEMINI_TTS_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: normalized, style, voiceName }),
+        body: JSON.stringify({ text: normalized, style, voiceName, lang, speedMode }),
         signal: geminiFetchController.signal
       });
       clearTimeout(timeoutId);
@@ -10701,10 +10727,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
   }
 
-  function playGoogleNeuralChunk(text, rate, myId, onDone, onFail, onAutoplayBlocked) {
+  function playGoogleNeuralChunk(text, rate, myId, onDone, onFail, onAutoplayBlocked, langCode) {
+    const tl = langCode === 'en' ? 'en' : 'vi';
     const urls = [
-      `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encodeURIComponent(text)}`,
-      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(text)}`
+      `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${tl}&q=${encodeURIComponent(text)}`,
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(text)}`
     ];
     let tryIdx = 0;
     const audio = getSharedTtsAudio();
@@ -10716,7 +10743,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       audio.muted = false;
       audio.volume = 1.0;
       audio.src = urls[tryIdx++];
-      audio.playbackRate = Math.max(0.88, Math.min(1.18, rate));
+      audio.playbackRate = tl === 'en' ? Math.max(0.74, Math.min(1.12, rate)) : Math.max(1.04, Math.min(1.26, rate));
       try {
         audio.preservesPitch = true;
         audio.mozPreservesPitch = true;
@@ -10774,11 +10801,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   function speakWithFallbackChain(normalized, cfg, myId, rawText) {
+    const langCode = cfg && cfg.lang === 'en' ? 'en' : 'vi';
     // 1. Ưu tiên giọng Azure Neural Online tích hợp sẵn trên Microsoft Edge
-    const neuralSys = findNeuralSystemVoice(cfg.voice);
-    if (neuralSys) {
-      speakWithWebSpeech(normalized, { ...cfg, engine: 'device', deviceVoiceName: neuralSys.name }, myId);
-      return;
+    if (langCode === 'vi') {
+      const neuralSys = findNeuralSystemVoice(cfg.voice);
+      if (neuralSys) {
+        speakWithWebSpeech(normalized, { ...cfg, engine: 'device', deviceVoiceName: neuralSys.name }, myId);
+        return;
+      }
     }
 
     // 2. Phát giọng Google trực tuyến qua <audio playsinline>, nếu lỗi chuyển sang giọng thiết bị
@@ -10813,6 +10843,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           pendingMobileSpeech = { text: rawText, cfg };
           showTapToHearPrompt(true);
         }
+,
+        langCode
       );
     };
     playNext();
@@ -10872,6 +10904,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if (shouldSpeak) speakVietnamese(message);
   }
   window.v45CompanionSay = companionSay;
+  window.v64SpeakDirect = function (text, opts) {
+    const baseCfg = getCompConfig();
+    const merged = Object.assign({}, baseCfg, opts || {});
+    if (merged.lang === 'en') {
+      stopAllSpeech();
+      const myId = speakQueueId;
+      const cleanEn = String(text || '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/_{2,}/g, ' blank ')
+        .replace(/\s+/g, ' ').trim();
+      if (!cleanEn) return;
+      const engine = (!merged.engine || merged.engine === 'ai') ? 'gemini' : merged.engine;
+      if (engine === 'device') { speakWithWebSpeech(cleanEn, merged, myId); return; }
+      if (engine === 'google') { speakWithFallbackChain(cleanEn, merged, myId, cleanEn); return; }
+      speakWithGeminiTts(cleanEn, merged, myId, () => speakWithFallbackChain(cleanEn, merged, myId, cleanEn), () => {
+        if (myId === speakQueueId) setCompanionSpeaking(false);
+      });
+      return;
+    }
+    speakVietnamese(text, merged);
+  };
+  window.v64StopSpeech = stopAllSpeech;
+  window.v64IsVoiceOn = isVoiceOn;
+  window.v64SetVoiceOn = setVoiceOn;
 
   /* ==================== 3. TÀI KHOẢN ĐĂNG NHẬP HỌC SINH ==================== */
   function getCurrentStudent() {
@@ -16922,6 +16978,482 @@ function doPost(e) {
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(renderStudentHub, 250));
   else setTimeout(renderStudentHub, 250);
+})();
+</script>
+
+
+<style id="v64-lively-voice-style">
+  .v64-voice-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .v64-read-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+    border: 1.5px solid #bae6fd;
+    background: #f0f9ff;
+    color: #0369a1;
+    transition: transform .12s ease, background-color .15s ease;
+    min-height: 30px !important;
+  }
+  .v64-read-btn:hover { background: #e0f2fe; transform: translateY(-1px); }
+  .v64-read-btn:active { transform: scale(.95); }
+  .v64-read-btn.slow {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+  }
+  .v64-read-btn.slow:hover { background: #fef3c7; }
+  .v64-voice-card {
+    border: 2px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 12px 14px;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .v64-voice-card.active {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+  }
+</style>
+<script id="v64-lively-voice-script">
+/* =========================================================================
+   V6.4 (V26): NÂNG CẤP GIỌNG ĐỌC AI NĂNG ĐỘNG + ÂM THANH COMBO + ĐỌC ANH 2 TỐC ĐỘ
+   - Dứt điểm giọng chậm rãi, rề rà cũ -> mặc định Leda tươi vui 1.12x
+   - Thêm âm thanh phản hồi Web Audio tức thì (tăng tông theo Combo như Duolingo/Quizizz)
+   - Thêm nút Đọc câu hỏi (Việt / Anh bản ngữ 1.0x + Nghe chậm 🐢 0.78x)
+   - Thêm tab "🎙️ Giọng đọc AI" ngay trong Studio Học sinh
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  const COMP_KEY = 'thithu_companion_config_v1';
+  const SFX_ON_KEY = 'v64_sfx_enabled_v1';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const readJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch (_) { return fb; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const isSfxOn = () => localStorage.getItem(SFX_ON_KEY) !== '0';
+  const setSfxOn = v => { try { localStorage.setItem(SFX_ON_KEY, v ? '1' : '0'); } catch (_) {} };
+
+  /* ==================== 1. BỘ ÂM THANH PHẢN HỒI TỨC THÌ (WEB AUDIO · 0ms · 0 API) ==================== */
+  let sfxCtx = null;
+  function getSfxCtx() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!sfxCtx) sfxCtx = new AC();
+      if (sfxCtx.state === 'suspended') sfxCtx.resume();
+      return sfxCtx;
+    } catch (_) { return null; }
+  }
+
+  function playTone(freq, dur, delay, vol, type, slideTo) {
+    if (!isSfxOn()) return;
+    const ctx = getSfxCtx();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const t = ctx.currentTime + (delay || 0);
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.13, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    } catch (_) {}
+  }
+
+  // Tiếng "ting!" pha lê tăng dần cao độ theo chuỗi Combo (giống Duolingo / Quizizz)
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+  function playCorrectSfx(combo = 1) {
+    const idx = Math.min(PENTATONIC.length - 1, Math.max(0, (Number(combo) || 1) - 1));
+    const f1 = PENTATONIC[idx];
+    const f2 = f1 * 1.25;
+    playTone(f1, 0.11, 0.00, 0.14, 'triangle');
+    playTone(f2, 0.19, 0.075, 0.15, 'sine');
+    if (combo >= 3) {
+      playTone(f1 * 1.5, 0.22, 0.14, 0.12, 'sine');
+    }
+  }
+
+  // Tiếng "bụp" mềm nhẹ nhàng khi chọn nhầm
+  function playWrongSfx() {
+    playTone(260, 0.14, 0.00, 0.11, 'sine', 185);
+    playTone(195, 0.18, 0.09, 0.09, 'triangle', 155);
+  }
+
+  // Nhạc mở rương kho báu vui tai
+  function playChestSfx() {
+    const notes = [[523.25, 0.1, 0], [659.25, 0.1, 0.08], [783.99, 0.12, 0.16], [1046.5, 0.28, 0.25]];
+    notes.forEach(([f, d, dl]) => playTone(f, d, dl, 0.15, 'triangle'));
+  }
+
+  window.v64PlayCorrectSfx = playCorrectSfx;
+  window.v64PlayWrongSfx = playWrongSfx;
+  window.v64PlayChestSfx = playChestSfx;
+
+  /* ==================== 2. 4 GÓI GIỌNG AI NĂNG ĐỘNG CHUẨN HỌC SINH ==================== */
+  const LIVELY_VOICE_PRESETS = [
+    {
+      id: 'leda_tutor',
+      geminiVoice: 'Leda',
+      voice: 'cheerful',
+      rate: 1.12,
+      icon: '🌟',
+      name: 'Leda · Chị gia sư vui vẻ',
+      tag: 'Khuyên dùng',
+      desc: 'Nữ trẻ tươi sáng, nhanh nhẹn, cổ vũ nhiệt tình kiểu VioEdu & Duolingo.',
+      sample: 'Chào em! Hôm nay mình cùng bứt phá chuỗi năm câu đúng liên tiếp nhé!'
+    },
+    {
+      id: 'puck_arena',
+      geminiVoice: 'Puck',
+      voice: 'energetic',
+      rate: 1.18,
+      icon: '🚀',
+      name: 'Puck · MC Đấu trường sôi nổi',
+      tag: 'Tốc độ cao',
+      desc: 'Giọng nam trẻ trung, hào hứng, cực hợp khi đua Top & Thách đấu 1v1.',
+      sample: 'Tuyệt đỉnh luôn! Tốc độ này chắc chắn lên Top một tuần này rồi!'
+    },
+    {
+      id: 'zephyr_spark',
+      geminiVoice: 'Zephyr',
+      voice: 'energetic',
+      rate: 1.14,
+      icon: '✨',
+      name: 'Zephyr · Năng lượng rực rỡ',
+      tag: 'Tươi sáng',
+      desc: 'Giọng sáng, rộn ràng, truyền lửa tích cực mỗi khi ôn luyện.',
+      sample: 'Giỏi lắm em ơi! Giữ vững phong độ để mở rương kho báu hôm nay nào!'
+    },
+    {
+      id: 'aoede_clear',
+      geminiVoice: 'Aoede',
+      voice: 'warm',
+      rate: 1.06,
+      icon: '💖',
+      name: 'Aoede · Ấm áp, tròn chữ',
+      tag: 'Dễ nghe',
+      desc: 'Nữ dịu dàng, phát âm rõ ràng, nhịp gọn gàng không hề chậm chạp.',
+      sample: 'Đọc kỹ câu hỏi một chút nhé, em làm rất tốt rồi đấy!'
+    }
+  ];
+
+  function detectEnglishQuestion(q, fallbackTitle) {
+    if (q && q.en) return true;
+    const title = String(fallbackTitle || '').toLowerCase();
+    if (/tiếng\s*anh|english/.test(title)) return true;
+    const txt = String(q && q.question || '').replace(/<[^>]+>/g, ' ').trim();
+    if (!txt) return false;
+    const hasViAccent = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(txt);
+    const asciiLetters = (txt.match(/[a-zA-Z]/g) || []).length;
+    return !hasViAccent && asciiLetters >= 12;
+  }
+
+  function buildQuestionSpeakText(q, isEn) {
+    if (!q) return '';
+    let stem = String(q.question || '')
+      .replace(/<table[\s\S]*?<\/table>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '. ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/_{2,}/g, isEn ? ' blank ' : ' chấm chấm ')
+      .replace(/\s+/g, ' ').trim();
+    if (isEn && /pronounced\s+differently/i.test(stem) && Array.isArray(q.options) && q.options.length) {
+      const words = q.options.map((o, i) => `${'ABCD'[i]}: ${String(o || '').replace(/<[^>]+>/g, '').trim()}`).join('. ');
+      return words;
+    }
+    return stem.slice(0, 380);
+  }
+
+  window.v64ReadText = function (text, opts) {
+    if (typeof window.v45UnlockMobileAudio === 'function') window.v45UnlockMobileAudio(true);
+    if (typeof window.v64SetVoiceOn === 'function' && !window.v64IsVoiceOn()) {
+      window.v64SetVoiceOn(true);
+    }
+    if (typeof window.v64SpeakDirect === 'function') {
+      window.v64SpeakDirect(text, opts || {});
+    }
+  };
+
+  window.v64ReadActiveQuestion = function (slowMode) {
+    // 1. Đang ở chế độ Luyện từng câu (V25)
+    const pm = $('v63PracticeModal');
+    if (pm && pm.classList.contains('open') && window.__v64ActivePracticeQ) {
+      const { q, title } = window.__v64ActivePracticeQ;
+      const isEn = detectEnglishQuestion(q, title);
+      const txt = buildQuestionSpeakText(q, isEn);
+      window.v64ReadText(txt, isEn ? { lang: 'en', speedMode: slowMode ? 'slow' : 'normal' } : { lang: 'vi' });
+      return;
+    }
+    // 2. Đang ở chế độ Thi thử bấm giờ
+    if (typeof quizState !== 'undefined' && quizState.activeSet && quizState.activeSet.questions) {
+      const q = quizState.activeSet.questions[quizState.currentIdx];
+      if (!q) return;
+      const title = (window.__v54CurrentExam && window.__v54CurrentExam.name) || quizState.activeSet.name || '';
+      const isEn = detectEnglishQuestion(q, title);
+      let txt = buildQuestionSpeakText(q, isEn);
+      if (isEn && q.passage) txt = String(q.passage).slice(0, 380);
+      window.v64ReadText(txt, isEn ? { lang: 'en', speedMode: slowMode ? 'slow' : 'normal' } : { lang: 'vi' });
+    }
+  };
+
+  /* ==================== 3. HOOK SFX VÀO LUYỆN TỪNG CÂU, MỞ RƯƠNG & THI THỬ ==================== */
+  if (typeof window.v63PracticeChoose === 'function' && !window.v63PracticeChoose.__v64) {
+    const origChoose = window.v63PracticeChoose;
+    let localComboTrack = 0;
+    const wrapped = function (optIdx) {
+      const beforeCombo = localComboTrack;
+      const res = origChoose.apply(this, arguments);
+      setTimeout(() => {
+        const shell = $('v63PracticeShell');
+        if (!shell) return;
+        const hitCorrect = !!shell.querySelector('.v63-p-opt.is-correct');
+        const hitWrong = !!shell.querySelector('.v63-p-opt.is-wrong');
+        if (hitWrong) {
+          localComboTrack = 0;
+          playWrongSfx();
+        } else if (hitCorrect) {
+          localComboTrack = beforeCombo + 1;
+          playCorrectSfx(localComboTrack);
+        }
+      }, 15);
+      return res;
+    };
+    wrapped.__v64 = true;
+    window.v63PracticeChoose = wrapped;
+  }
+
+  if (typeof window.v63ClaimDailyChest === 'function' && !window.v63ClaimDailyChest.__v64) {
+    const origChest = window.v63ClaimDailyChest;
+    const wrapped = function () {
+      playChestSfx();
+      const res = origChest.apply(this, arguments);
+      if (typeof window.v45CompanionSay === 'function') {
+        window.v45CompanionSay('Tuyệt vời! Mở rương kho báu cộng ba mươi sao thưởng!', true);
+      }
+      return res;
+    };
+    wrapped.__v64 = true;
+    window.v63ClaimDailyChest = wrapped;
+  }
+
+  // Làm mới câu cổ vũ Cú thông thái: ngắn gọn (6-12 từ), vui tươi, không lê thê
+  window.v63OwlCheer = () => {
+    playCorrectSfx(3);
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    const name = stu ? stu.name : 'em';
+    const shortCheers = [
+      `Cố lên ${name}! Chinh phục chuỗi năm câu đúng ngay nào!`,
+      `${name} siêu quá! Ôn mười phút là nhớ bài cả tuần!`,
+      `Sẵn sàng bứt phá bảng xếp hạng chưa ${name} ơi!`,
+      `Đỉnh lắm ${name}! Làm ngay một trận thách đấu cho vui nhé!`
+    ];
+    const msg = shortCheers[Math.floor(Math.random() * shortCheers.length)];
+    if (typeof window.v45CompanionSay === 'function') window.v45CompanionSay(msg, true);
+    else if (typeof showToast === 'function') showToast('🦉 ' + msg, 'info');
+  };
+
+  /* ==================== 4. GẮN NÚT ĐỌC ĐỀ (VIỆT / ANH 1.0x & 🐢 0.78x) VÀO MÀN HÌNH LÀM BÀI ==================== */
+  function injectReadButtonsToPractice() {
+    const shell = $('v63PracticeShell');
+    if (!shell || shell.querySelector('.v64-practice-read-bar')) return;
+    const qBox = shell.querySelector('.bg-white.border-2.border-blue-100.rounded-3xl');
+    const qContentEl = qBox && qBox.querySelector('.img-container');
+    if (!qBox || !qContentEl) return;
+    const titlePill = shell.querySelector('.bg-sky-100.text-sky-800');
+    const titleTxt = titlePill ? titlePill.textContent : '';
+    const qText = qContentEl.innerHTML || '';
+    const mockQ = { question: qText, options: [...shell.querySelectorAll('.v63-p-opt .flex-1')].map(el => el.textContent || '') };
+    window.__v64ActivePracticeQ = { q: mockQ, title: titleTxt };
+    const isEn = detectEnglishQuestion(mockQ, titleTxt);
+
+    const bar = document.createElement('div');
+    bar.className = 'v64-voice-bar v64-practice-read-bar mb-2';
+    bar.innerHTML = isEn
+      ? `<button type="button" onclick="window.v64ReadActiveQuestion(false)" class="v64-read-btn">🔊 Nghe chuẩn (EN)</button><button type="button" onclick="window.v64ReadActiveQuestion(true)" class="v64-read-btn slow">🐢 Nghe chậm</button>`
+      : `<button type="button" onclick="window.v64ReadActiveQuestion(false)" class="v64-read-btn">🔊 Đọc câu hỏi</button>`;
+    qContentEl.parentElement.insertBefore(bar, qContentEl);
+  }
+
+  function injectReadButtonsToTimedQuiz() {
+    const body = $('quizModalBody');
+    if (!body || body.querySelector('.v64-quiz-read-bar')) return;
+    if (typeof quizState === 'undefined' || !quizState.activeSet) return;
+    const q = quizState.activeSet.questions[quizState.currentIdx];
+    const h4 = body.querySelector('.lg\\:col-span-8 h4');
+    if (!q || !h4) return;
+    const title = (window.__v54CurrentExam && window.__v54CurrentExam.name) || quizState.activeSet.name || '';
+    const isEn = detectEnglishQuestion(q, title);
+
+    const bar = document.createElement('div');
+    bar.className = 'v64-voice-bar v64-quiz-read-bar mb-2';
+    bar.innerHTML = isEn
+      ? `<button type="button" onclick="window.v64ReadActiveQuestion(false)" class="v64-read-btn">🔊 Nghe phát âm chuẩn</button><button type="button" onclick="window.v64ReadActiveQuestion(true)" class="v64-read-btn slow">🐢 Nghe chậm (0.78x)</button>`
+      : `<button type="button" onclick="window.v64ReadActiveQuestion(false)" class="v64-read-btn">🔊 Đọc câu hỏi</button>`;
+    h4.parentElement.insertBefore(bar, h4);
+  }
+
+  /* ==================== 5. THÊM TAB "🎙️ GIỌNG ĐỌC AI" TRỰC TIẾP VÀO STUDIO HỌC SINH ==================== */
+  function renderVoiceStudioTab() {
+    const box = $('v63StudioBox');
+    if (!box) return;
+    const cfg = readJSON(COMP_KEY, {}) || {};
+    const curGem = cfg.geminiVoice || 'Leda';
+    const curStyle = cfg.voice || 'cheerful';
+    const curRate = Number(cfg.rate) || 1.12;
+    const voiceOn = typeof window.v64IsVoiceOn === 'function' ? window.v64IsVoiceOn() : true;
+    const sfxOn = isSfxOn();
+
+    // Đánh dấu tab Giọng đọc đang active
+    const tabBar = box.children[1];
+    if (tabBar) {
+      [...tabBar.querySelectorAll('button')].forEach(b => {
+        b.className = 'flex-1 py-2 rounded-xl text-xs font-black bg-white text-slate-600 border';
+      });
+      const vBtn = tabBar.querySelector('[data-v64-voice-tab]');
+      if (vBtn) vBtn.className = 'flex-1 py-2 rounded-xl text-xs font-black bg-blue-600 text-white';
+    }
+
+    const content = box.children[2];
+    if (!content) return;
+
+    const cardsHtml = LIVELY_VOICE_PRESETS.map(p => {
+      const isAct = curGem === p.geminiVoice && curStyle === p.voice;
+      return `
+        <div class="v64-voice-card ${isAct ? 'active' : ''}">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="w-11 h-11 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center text-2xl shrink-0">${p.icon}</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <strong class="text-sm font-black text-slate-800">${esc(p.name)}</strong>
+                <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">${esc(p.tag)} · ${p.rate}x</span>
+              </div>
+              <div class="text-xs font-bold text-slate-500 mt-0.5">${esc(p.desc)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="window.v64PreviewVoicePreset('${p.id}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black">🔊 Thử</button>
+            <button type="button" onclick="window.v64SelectVoicePreset('${p.id}')" class="px-3 py-2 rounded-xl text-xs font-black ${isAct ? 'bg-emerald-600 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}">${isAct ? '✔ Đang dùng' : 'Chọn'}</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    content.innerHTML = `
+      <div class="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-100 mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs font-bold text-slate-700">
+          <div class="font-black text-slate-900 text-sm mb-0.5">⚡ Bộ giọng đọc AI trẻ trung &amp; Âm thanh phản hồi</div>
+          Đã bỏ hoàn toàn giọng chậm rãi cũ; môn Tiếng Anh tự động đọc bằng giọng chuẩn bản ngữ Anh-Mỹ kèm nút nghe chậm 🐢.
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.v64ToggleVoiceOn()" class="px-3 py-1.5 rounded-xl text-xs font-black border-2 ${voiceOn ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-slate-500'}">${voiceOn ? '🔊 Giọng AI: Bật' : '🔇 Giọng AI: Tắt'}</button>
+          <button type="button" onclick="window.v64ToggleSfxOn()" class="px-3 py-1.5 rounded-xl text-xs font-black border-2 ${sfxOn ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300 text-slate-500'}">${sfxOn ? '🎵 Âm thanh Combo: Bật' : '🔕 Âm thanh: Tắt'}</button>
+        </div>
+      </div>
+      <div class="space-y-2.5 mb-4">${cardsHtml}</div>
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-black text-slate-700">⚡ Tốc độ đọc nhanh/chậm tùy chỉnh:</span>
+        <div class="flex gap-1.5">
+          ${[[1.04, 'Chuẩn 1.04x'], [1.12, 'Vui tươi 1.12x'], [1.20, 'Tốc độ 1.20x']].map(([r, lbl]) => `
+            <button type="button" onclick="window.v64SetCustomRate(${r})" class="px-3 py-1.5 rounded-xl font-black border ${Math.abs(curRate - r) < 0.03 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-300'}">${lbl}</button>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function injectVoiceTabIntoStudio() {
+    const box = $('v63StudioBox');
+    if (!box) return;
+    const tabBar = box.children[1];
+    if (!tabBar || tabBar.querySelector('[data-v64-voice-tab]')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('data-v64-voice-tab', '1');
+    btn.className = 'flex-1 py-2 rounded-xl text-xs font-black bg-white text-slate-600 border';
+    btn.textContent = '🎙️ Giọng đọc AI';
+    btn.onclick = () => renderVoiceStudioTab();
+    tabBar.appendChild(btn);
+  }
+
+  window.v64PreviewVoicePreset = id => {
+    const p = LIVELY_VOICE_PRESETS.find(x => x.id === id);
+    if (!p) return;
+    playCorrectSfx(2);
+    window.v64ReadText(p.sample, { engine: 'gemini', geminiVoice: p.geminiVoice, voice: p.voice, rate: p.rate, lang: 'vi' });
+  };
+
+  window.v64SelectVoicePreset = id => {
+    const p = LIVELY_VOICE_PRESETS.find(x => x.id === id);
+    if (!p) return;
+    const cur = readJSON(COMP_KEY, {}) || {};
+    const next = Object.assign({}, cur, {
+      engine: 'gemini',
+      geminiVoice: p.geminiVoice,
+      voice: p.voice,
+      rate: p.rate,
+      v64VoiceUpgraded: true
+    });
+    writeJSON(COMP_KEY, next);
+    if (typeof window.v48SaveCompanionToCloud === 'function') window.v48SaveCompanionToCloud(next);
+    playCorrectSfx(4);
+    renderVoiceStudioTab();
+    if (typeof showToast === 'function') showToast(`Đã đổi sang giọng ${p.name}! 🎙️`, 'success');
+    window.v64ReadText(p.sample, { engine: 'gemini', geminiVoice: p.geminiVoice, voice: p.voice, rate: p.rate, lang: 'vi' });
+  };
+
+  window.v64SetCustomRate = r => {
+    const cur = readJSON(COMP_KEY, {}) || {};
+    const next = Object.assign({}, cur, { rate: r, v64VoiceUpgraded: true });
+    writeJSON(COMP_KEY, next);
+    if (typeof window.v48SaveCompanionToCloud === 'function') window.v48SaveCompanionToCloud(next);
+    renderVoiceStudioTab();
+    window.v64ReadText('Tốc độ này nghe rất rõ ràng và hào hứng phải không nào!', { rate: r, lang: 'vi' });
+  };
+
+  window.v64ToggleVoiceOn = () => {
+    if (typeof window.v64SetVoiceOn === 'function' && typeof window.v64IsVoiceOn === 'function') {
+      const next = !window.v64IsVoiceOn();
+      window.v64SetVoiceOn(next);
+      if (!next && typeof window.v64StopSpeech === 'function') window.v64StopSpeech();
+    }
+    renderVoiceStudioTab();
+  };
+
+  window.v64ToggleSfxOn = () => {
+    const next = !isSfxOn();
+    setSfxOn(next);
+    if (next) playCorrectSfx(3);
+    renderVoiceStudioTab();
+  };
+
+  // Quan sát DOM nhẹ nhàng để gắn nút Đọc câu hỏi & Tab Giọng đọc AI
+  let moTimer = null;
+  new MutationObserver(() => {
+    clearTimeout(moTimer);
+    moTimer = setTimeout(() => {
+      injectReadButtonsToPractice();
+      injectReadButtonsToTimedQuiz();
+      injectVoiceTabIntoStudio();
+    }, 35);
+  }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 
