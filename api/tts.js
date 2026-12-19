@@ -1,37 +1,53 @@
-// api/tts.js — Vercel Serverless Function gọi Gemini 2.5 Flash TTS tạo giọng đọc tiếng Việt truyền cảm (giống Dola AI)
-// Đặt file này trong thư mục: api/tts.js trên kho GitHub cùng cấp với index.html
-// Cấu hình biến môi trường trên Vercel: GEMINI_API_KEY = <Khóa lấy từ Google AI Studio>
+// =========================================================================
+// VERCEL SERVERLESS API: /api/tts (V6.4 - GIỌNG ĐỌC AI NĂNG ĐỘNG CHO HỌC SINH)
+// Thay thế giọng chậm rãi cũ bằng giọng trẻ trung, tươi sáng, rõ chữ (Việt & Anh)
+// Biến môi trường cần có trên Vercel: GEMINI_API_KEY
+// Tùy chọn: GEMINI_TTS_MODEL (mặc định: gemini-2.5-flash-preview-tts)
+// =========================================================================
 
 const DEFAULT_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
-const ALLOWED_VOICES = new Set(['Aoede', 'Leda', 'Puck', 'Kore', 'Zephyr', 'Fenrir', 'Charon']);
 
-const STYLE_MAP = {
-  cheerful: {
-    defaultVoice: 'Leda',
-    prompt: 'Hãy đọc to, rõ ràng câu tiếng Việt dưới đây với giọng trẻ trung, nhí nhảnh, tươi vui, lên xuống giọng tự nhiên đầy cảm xúc như một trợ lý AI thân thiện đang cổ vũ học sinh. Không thêm bớt từ nào:'
-  },
-  warm: {
-    defaultVoice: 'Aoede',
-    prompt: 'Hãy đọc to, rõ ràng câu tiếng Việt dưới đây với giọng nữ ấm áp, dịu dàng, truyền cảm, ngắt nghỉ tự nhiên như cô giáo hoặc người chị thân thiện đang động viên học sinh. Không thêm bớt từ nào:'
-  },
-  energetic: {
-    defaultVoice: 'Puck',
-    prompt: 'Hãy đọc to, rõ ràng câu tiếng Việt dưới đây với giọng năng động, hào hứng, rộn ràng và tràn đầy nhiệt huyết cổ vũ học sinh đi thi. Không thêm bớt từ nào:'
-  }
+const ALLOWED_VOICES = new Set([
+  'Leda', 'Puck', 'Zephyr', 'Aoede', 'Kore', 'Fenrir', 'Charon', 'Orus', 'Autonoe', 'Callirrhoe'
+]);
+
+const STYLE_VOICE_MAP = {
+  cheerful: 'Leda',
+  energetic: 'Puck',
+  warm: 'Aoede',
+  english: 'Kore'
 };
 
-function pcmToWav(pcmBuffer, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
-  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
-  const blockAlign = numChannels * (bitsPerSample / 8);
-  const dataSize = pcmBuffer.length;
-  const header = Buffer.alloc(44);
+function buildPrompt(text, style, lang, speedMode) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (lang === 'en') {
+    if (speedMode === 'slow') {
+      return `Read the following English sentence clearly and carefully at a slightly slower learner-friendly pace (about 0.85x), articulating final consonants sharply for a middle school student. Do not add extra words:\n"${clean}"`;
+    }
+    return `Read the following English text naturally with crisp, bright, clear standard English pronunciation at a lively conversational pace for a middle school student. Do not add extra words:\n"${clean}"`;
+  }
 
+  if (style === 'energetic') {
+    return `Đọc câu tiếng Việt sau bằng giọng trẻ trung, sôi nổi, hào hứng, tốc độ nhanh nhẹn đầy năng lượng như MC đấu trường học tập cổ vũ học sinh lớp 6 (tuyệt đối không đọc chậm rãi hay kéo dài âm cuối, không thêm bớt chữ):\n"${clean}"`;
+  }
+  if (style === 'warm') {
+    return `Đọc câu tiếng Việt sau bằng giọng nữ trẻ miền Bắc ấm áp, tươi sáng, tròn vành rõ chữ, nhịp độ tự nhiên gọn gàng (không đọc chậm chạp hay buồn ngủ, không thêm bớt chữ):\n"${clean}"`;
+  }
+  // Mặc định: cheerful (tươi vui, nhanh nhẹn kiểu VioEdu / Duolingo)
+  return `Đọc câu tiếng Việt sau bằng giọng nữ trẻ miền Bắc tươi vui, nhí nhảnh, thân thiện và nhanh nhẹn như chị gia sư trẻ đang khen ngợi học sinh lớp 6 (nhịp độ hoạt bát, dứt khoát, không lê thê, không thêm bớt chữ):\n"${clean}"`;
+}
+
+function pcm16ToWavBuffer(pcmBuf, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const dataSize = pcmBuf.length;
+  const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + dataSize, 4);
   header.write('WAVE', 8);
   header.write('fmt ', 12);
-  header.writeUInt32LE(16, 16);            // PCM chunk size
-  header.writeUInt16LE(1, 20);             // AudioFormat = 1 (PCM)
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
   header.writeUInt16LE(numChannels, 22);
   header.writeUInt32LE(sampleRate, 24);
   header.writeUInt32LE(byteRate, 28);
@@ -39,12 +55,12 @@ function pcmToWav(pcmBuffer, sampleRate = 24000, numChannels = 1, bitsPerSample 
   header.writeUInt16LE(bitsPerSample, 34);
   header.write('data', 36);
   header.writeUInt32LE(dataSize, 40);
-
-  return Buffer.concat([header, pcmBuffer]);
+  return Buffer.concat([header, pcmBuf]);
 }
 
-function getApiKey() {
-  return (process.env.GEMINI_API_KEY || process.env.TTS_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+function extractSampleRate(mimeType) {
+  const m = String(mimeType || '').match(/rate=(\d+)/i);
+  return m ? (parseInt(m[1], 10) || 24000) : 24000;
 }
 
 module.exports = async function handler(req, res) {
@@ -56,122 +72,94 @@ module.exports = async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const apiKey = getApiKey();
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
 
-  // Kiểm tra trạng thái kết nối từ giao diện web (/api/tts?health=1)
   if (req.method === 'GET') {
     return res.status(200).json({
       ok: true,
-      configured: Boolean(apiKey),
-      model: DEFAULT_MODEL
+      configured: !!apiKey,
+      model: DEFAULT_MODEL,
+      version: '6.4-lively-tts'
     });
   }
 
   if (req.method !== 'POST') {
-    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+    return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
   }
 
   if (!apiKey) {
-    return res.status(503).json({
-      ok: false,
-      code: 'MISSING_API_KEY',
-      error: 'Chưa cấu hình biến môi trường GEMINI_API_KEY trên Vercel.'
-    });
+    return res.status(503).json({ ok: false, error: 'Chưa cấu hình GEMINI_API_KEY trên Vercel.' });
   }
 
-  let body = req.body || {};
-  if (typeof body === 'string') {
-    try { body = JSON.parse(body); } catch (_) { body = {}; }
-  }
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const rawText = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 420);
+    if (!rawText) {
+      return res.status(400).json({ ok: false, error: 'Thiếu nội dung văn bản cần đọc.' });
+    }
 
-  const rawText = String(body.text || '').replace(/\s+/g, ' ').trim();
-  if (!rawText) {
-    return res.status(400).json({ ok: false, error: 'Thiếu nội dung văn bản cần đọc.' });
-  }
-  const safeText = rawText.slice(0, 420);
+    const lang = body.lang === 'en' ? 'en' : 'vi';
+    const speedMode = body.speedMode === 'slow' ? 'slow' : 'normal';
+    const style = ['warm', 'cheerful', 'energetic'].includes(body.style) ? body.style : 'cheerful';
 
-  const styleKey = STYLE_MAP[body.style] ? body.style : 'cheerful';
-  const styleCfg = STYLE_MAP[styleKey];
-  const requestedVoice = String(body.voiceName || '').trim();
-  const voiceName = ALLOWED_VOICES.has(requestedVoice) ? requestedVoice : styleCfg.defaultVoice;
+    let voiceName = String(body.voiceName || '').trim();
+    if (!ALLOWED_VOICES.has(voiceName)) {
+      voiceName = lang === 'en' ? STYLE_VOICE_MAP.english : (STYLE_VOICE_MAP[style] || 'Leda');
+    }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(DEFAULT_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const promptText = buildPrompt(rawText, style, lang, speedMode);
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(DEFAULT_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const payload = {
-    contents: [
-      {
-        parts: [
-          {
-            text: `${styleCfg.prompt}\n"${safeText}"`
-          }
-        ]
-      }
-    ],
-    generationConfig: {
-      responseModalities: ['AUDIO'],
-      speechConfig: {
-        voiceConfig: {
-          prebuiltVoiceConfig: {
-            voiceName
+    const payload = {
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName: voiceName
+            }
           }
         }
       }
-    }
-  };
+    };
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
-
-    const upstream = await fetch(endpoint, {
+    const gRes = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal
+      body: JSON.stringify(payload)
     });
-    clearTimeout(timer);
 
-    if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => '');
-      return res.status(upstream.status).json({
+    if (!gRes.ok) {
+      const errTxt = await gRes.text().catch(() => '');
+      return res.status(gRes.status === 429 ? 429 : 502).json({
         ok: false,
-        code: upstream.status === 429 ? 'QUOTA_EXCEEDED' : 'UPSTREAM_ERROR',
-        status: upstream.status,
-        error: errText.slice(0, 300)
+        error: `Gemini TTS HTTP ${gRes.status}`,
+        detail: errTxt.slice(0, 220)
       });
     }
 
-    const data = await upstream.json();
+    const data = await gRes.json();
     const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
     const audioPart = parts.find(p => p && p.inlineData && p.inlineData.data);
-
     if (!audioPart) {
-      return res.status(502).json({ ok: false, error: 'Gemini không trả về dữ liệu âm thanh.' });
+      return res.status(502).json({ ok: false, error: 'Gemini TTS không trả về dữ liệu âm thanh.' });
     }
 
-    const mimeType = String(audioPart.inlineData.mimeType || 'audio/L16;codec=pcm;rate=24000');
-    const rawBytes = Buffer.from(audioPart.inlineData.data, 'base64');
+    const mime = String(audioPart.inlineData.mimeType || 'audio/L16;rate=24000');
+    const rawBuf = Buffer.from(audioPart.inlineData.data, 'base64');
 
-    let outBuffer = rawBytes;
-    let outContentType = mimeType;
-
-    // Gemini TTS mặc định trả về PCM 16-bit 24kHz -> đóng gói header WAV chuẩn để phát được trên mọi điện thoại & iOS Safari
-    if (/pcm|L16/i.test(mimeType) || !/^audio\/(wav|mpeg|mp3|ogg|mp4|webm)/i.test(mimeType)) {
-      const rateMatch = mimeType.match(/rate=(\d+)/i);
-      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
-      outBuffer = pcmToWav(rawBytes, sampleRate, 1, 16);
-      outContentType = 'audio/wav';
+    let outBuf = rawBuf;
+    let outMime = mime;
+    if (/audio\/l16|audio\/pcm/i.test(mime)) {
+      outBuf = pcm16ToWavBuffer(rawBuf, extractSampleRate(mime), 1, 16);
+      outMime = 'audio/wav';
     }
 
-    res.setHeader('Content-Type', outContentType);
-    res.setHeader('Content-Length', String(outBuffer.length));
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.status(200).send(outBuffer);
+    res.setHeader('Content-Type', outMime);
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+    return res.status(200).send(outBuf);
   } catch (err) {
-    return res.status(504).json({
-      ok: false,
-      code: err && err.name === 'AbortError' ? 'TIMEOUT' : 'FETCH_FAILED',
-      error: String(err && err.message ? err.message : err)
-    });
+    return res.status(500).json({ ok: false, error: String(err && err.message ? err.message : err) });
   }
 };
