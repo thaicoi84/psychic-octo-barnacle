@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="6.5-v27-full-essay-preserve-practice">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="6.6-v29-voice-dictation-practice-theory">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -3605,36 +3605,41 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
         };
         window.toggleEssayDictation = function () {
             if (essayRec) { window.stopEssayDictation(); return; }
+            if (typeof window.v64StopSpeech === 'function') window.v64StopSpeech();
             const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             const st = document.getElementById('essayDictStatus');
             const btn = document.getElementById('essayDictBtn');
             const ta = document.getElementById('essayTextarea');
-            if (!SR) { if (st) st.textContent = 'Trình duyệt này không hỗ trợ đọc giọng nói. Hãy dùng Chrome hoặc Edge.'; return; }
+            if (!SR) { if (st) st.textContent = 'Trình duyệt này chưa hỗ trợ đọc giọng nói trực tiếp. Hãy dùng Chrome/Edge hoặc bấm micro 🎙️ trên bàn phím điện thoại.'; return; }
             if (!ta) return;
-            let base = ta.value;
+            const base = ta.value ? ta.value.replace(/\s+$/, '') : '';
+            const curQ = (typeof quizState !== 'undefined' && quizState.activeSet && quizState.activeSet.questions) ? quizState.activeSet.questions[quizState.currentIdx] : null;
             essayRec = new SR();
-            essayRec.lang = 'vi-VN';
+            essayRec.lang = (curQ && curQ.en) ? 'en-US' : 'vi-VN';
             essayRec.continuous = true;
             essayRec.interimResults = true;
             essayRec.onresult = (e) => {
-                let interim = '', add = '';
-                for (let i = e.resultIndex; i < e.results.length; i++) {
-                    const t = e.results[i][0].transcript;
-                    if (e.results[i].isFinal) add += t; else interim += t;
+                let finalTxt = '', interimTxt = '';
+                for (let i = 0; i < e.results.length; i++) {
+                    const t = String(e.results[i][0].transcript || '').trim();
+                    if (!t) continue;
+                    if (e.results[i].isFinal) finalTxt += (finalTxt ? ' ' : '') + t;
+                    else interimTxt += (interimTxt ? ' ' : '') + t;
                 }
-                if (add.trim()) base = (base && !/\s$/.test(base) ? base + ' ' : base) + add.trim() + ' ';
-                ta.value = base + interim;
+                const spoken = [finalTxt, interimTxt].filter(Boolean).join(' ');
+                ta.value = base ? (spoken ? base + ' ' + spoken : base) : spoken;
                 window.saveQuizEssayAnswer(ta.value);
             };
             essayRec.onerror = (e) => {
-                if (st) st.textContent = 'Lỗi micro: ' + (e.error || 'không xác định') + '. Hãy kiểm tra quyền truy cập micro.';
+                const code = e && e.error ? e.error : 'không xác định';
+                if (st) st.textContent = code === 'not-allowed' ? 'Chưa cấp quyền micro — hãy bấm cho phép micro trên thanh địa chỉ trình duyệt.' : ('Lỗi micro: ' + code + '. Hãy kiểm tra quyền truy cập micro.');
                 window.stopEssayDictation();
             };
             essayRec.onend = () => { if (essayRec) window.stopEssayDictation(); };
             try {
                 essayRec.start();
                 if (btn) btn.innerHTML = '<i class="fa-solid fa-stop"></i> Dừng đọc';
-                if (st) st.textContent = 'Đang nghe... hãy nói vào micro';
+                if (st) st.textContent = '🔴 Đang nghe (' + (essayRec.lang === 'en-US' ? 'Tiếng Anh' : 'Tiếng Việt') + ')... hãy nói vào micro';
             } catch (err) {
                 essayRec = null;
                 if (st) st.textContent = 'Không bật được micro: ' + err.message;
@@ -7878,6 +7883,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const localLb=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();
     let localAcc=[];try{localAcc=JSON.parse(localStorage.getItem('thithu_student_accounts_v1')||'[]')||[];}catch(_){}
 
+    let localTheories=[];
+    try{
+      if(typeof window.v66GetPublishableTheories==='function') localTheories=window.v66GetPublishableTheories();
+      else localTheories=JSON.parse(localStorage.getItem('thithu_theory_packs_v1')||'[]')||[];
+    }catch(_){}
+    if(localTheories.length&&exams.length){
+      exams[0]={...exams[0], _attachedTheories:localTheories};
+    }
     const pack={
       format:FORMAT,
       version:2,
@@ -7886,6 +7899,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       examCount:exams.length,
       leaderboardUrl:localLb||remoteLb,
       studentAccounts:localAcc.length?localAcc:remoteAcc,
+      theories:localTheories,
       exams
     };
     return {pack, ownCount:ownExams.length, totalCount:exams.length};
@@ -8054,6 +8068,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!pack||pack.format!==FORMAT||!Array.isArray(pack.exams))throw new Error('File exam-bank.json sai định dạng. Hãy dùng file được tạo từ phần mềm này.');
       if(typeof pack.leaderboardUrl==='string'&&pack.leaderboardUrl.trim().startsWith('http')){try{localStorage.setItem('thithu_cloud_leaderboard_url_v1',pack.leaderboardUrl.trim());window.dispatchEvent(new CustomEvent('thithu:cloud-url-updated'));}catch(_){}}
       if(Array.isArray(pack.studentAccounts)&&pack.studentAccounts.length){try{localStorage.setItem('thithu_student_accounts_v1',JSON.stringify(pack.studentAccounts));window.dispatchEvent(new CustomEvent('thithu:accounts-updated'));}catch(_){}}
+      try{if(typeof window.v66SyncTheoriesFromPack==='function')window.v66SyncTheoriesFromPack(pack);}catch(_){}
       const valid=pack.exams.filter(e=>e&&Array.isArray(e.questions)&&e.questions.length);
       const sig=signature(pack),now=await allExams(),prev=now.filter(e=>e&&e.sharedSource===SOURCE);
       if(!force&&localStorage.getItem(SIG_KEY)===sig&&prev.length===valid.length){
@@ -14931,6 +14946,9 @@ function doPost(e) {
           window.dispatchEvent(new CustomEvent('thithu:accounts-updated'));
         } catch (_) {}
       }
+      try {
+        if (typeof window.v66SyncTheoriesFromPack === 'function') window.v66SyncTheoriesFromPack(pack);
+      } catch (_) {}
 
       const rawExams = Array.isArray(pack && pack.exams)
         ? pack.exams.filter(e => e && Array.isArray(e.questions) && e.questions.length > 0)
@@ -15310,13 +15328,15 @@ function doPost(e) {
   .v63-btn-purple { background: linear-gradient(180deg, #a78bfa, #7c3aed); color: #fff; box-shadow: 0 4px 0 #5b21b6, 0 8px 16px rgba(124,58,237,.24); }
   .v63-btn-rose { background: linear-gradient(180deg, #fb7185, #e11d48); color: #fff; box-shadow: 0 4px 0 #9f1239, 0 8px 16px rgba(225,29,72,.22); }
 
-  /* 4 Mode Buttons */
+  /* 5 Mode Buttons (including Bí kíp Lý thuyết) */
   .v63-modes {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 11px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
   }
-  @media (max-width: 680px) { .v63-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 900px) { .v63-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .v63-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .v63-btn-teal { background: linear-gradient(180deg, #2dd4bf, #0d9488); color: #fff; box-shadow: 0 4px 0 #115e59, 0 8px 16px rgba(13,148,136,.24); }
   .v63-mode-card {
     border-radius: 20px;
     padding: 14px 12px;
@@ -15446,6 +15466,8 @@ function doPost(e) {
     animation: v63Pop .35s cubic-bezier(.2,1.4,.4,1);
   }
   @keyframes v63Pop { 0% { transform: scale(.7); } 60% { transform: scale(1.16); } 100% { transform: scale(1); } }
+  @keyframes v63MicPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, .45); } 50% { box-shadow: 0 0 0 8px rgba(225, 29, 72, 0); } }
+  .v63-mic-recording { background: #e11d48 !important; color: #ffffff !important; border-color: #be123c !important; animation: v63MicPulse 1.25s infinite; }
 </style>
 
 
@@ -15665,7 +15687,7 @@ function doPost(e) {
 
   function getWeeklyXp(recs) {
     const mon = getMondayStartMs();
-    return (recs || []).reduce((sum, r) => {
+    const base = (recs || []).reduce((sum, r) => {
       const t = new Date(r.date || 0).getTime();
       if (t >= mon) {
         const xp = Math.round((Number(r.score) || 0) * 12 + (Number(r.correctQ) || 0) * 5 + (Number(r.stars) || 0) * 4);
@@ -15673,7 +15695,35 @@ function doPost(e) {
       }
       return sum;
     }, 0);
+    let theoryBonus = 0;
+    try {
+      const tk = 'thithu_theory_xp_v1_' + getUserKey();
+      const tb = readJSON(tk, { weekStart: 0, xp: 0 });
+      if (tb && Number(tb.weekStart) >= mon) theoryBonus = Number(tb.xp) || 0;
+    } catch (_) {}
+    return base + theoryBonus;
   }
+
+  window.v63AwardTheoryProgress = function (xpGain, starGain, correctDelta, countSession) {
+    try {
+      const mon = getMondayStartMs();
+      const tk = 'thithu_theory_xp_v1_' + getUserKey();
+      const tb = readJSON(tk, { weekStart: mon, xp: 0 });
+      const next = (tb && Number(tb.weekStart) >= mon)
+        ? { weekStart: tb.weekStart, xp: (Number(tb.xp) || 0) + (Number(xpGain) || 0) }
+        : { weekStart: mon, xp: Number(xpGain) || 0 };
+      writeJSON(tk, next);
+      if (starGain) addBonusStars(Number(starGain) || 0);
+      updateDailyQuest({
+        sessions: countSession ? 1 : 0,
+        correct: Number(correctDelta) || 0,
+        combo: correctDelta >= 3 ? 3 : 0
+      });
+      renderStudentHub();
+    } catch (_) {}
+  };
+  window.v63GetOwlSvg = renderScholarOwlSvg;
+  window.v63RefreshHub = renderStudentHub;
 
   function getDailyQuestState() {
     const k = DAILY_PREFIX + getUserKey();
@@ -15868,6 +15918,7 @@ function doPost(e) {
           <div class="v63-prog-track"><div class="v63-prog-fill" style="width:${Math.max(pct, best ? 12 : 4)}%;background:${st.bar};"></div></div>
           <div class="flex items-center flex-wrap gap-1.5 pt-0.5">
             <button type="button" onclick="window.v63StartPracticeExam('${esc(ex.id)}')" class="flex-1 min-w-[115px] py-1.5 px-2.5 rounded-xl text-xs font-black text-white shadow-sm transition active:scale-95" style="background:${st.bar};">🎯 Luyện từng câu</button>
+            ${(typeof window.v66FindTheoryPackForSubject==='function' && window.v66FindTheoryPackForSubject(ex.name, ex.subject)) ? `<button type="button" onclick="window.v66OpenTheoryHub('${esc(window.v66FindTheoryPackForSubject(ex.name, ex.subject).id)}')" class="py-1.5 px-2.5 rounded-xl text-xs font-black text-teal-800 bg-teal-100 hover:bg-teal-200 border border-teal-200 transition" title="Mở Bí kíp Lý thuyết, Thẻ lật Flashcard & Game phân loại">📖 Bí kíp</button>` : ''}
             ${cntEssay ? `<button type="button" onclick="window.v63StartEssayPractice('${esc(ex.id)}')" class="py-1.5 px-2.5 rounded-xl text-xs font-black text-purple-800 bg-purple-100 hover:bg-purple-200 border border-purple-200 transition" title="Ôn tập riêng phần Tự luận &amp; xem đáp án mẫu">✍️ Tự luận (${cntEssay})</button>` : ''}
             <button type="button" onclick="window.v63OpenTimedExam('${esc(ex.id)}')" class="py-1.5 px-2.5 rounded-xl text-xs font-black text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">⚡ Thi thử</button>
           </div>
@@ -15949,6 +16000,11 @@ function doPost(e) {
 
           <!-- 4 CHẾ ĐỘ ÔN LUYỆN -->
           <div class="v63-modes">
+            <button type="button" onclick="window.v66OpenTheoryHub && window.v66OpenTheoryHub()" class="v63-mode-card v63-btn-teal">
+              <span class="ico">📖</span>
+              <span class="tit">Bí kíp Lý thuyết</span>
+              <span class="sub">${(typeof window.v66GetHubSubLabel==='function') ? window.v66GetHubSubLabel() : 'Thẻ màu · Flashcard'}</span>
+            </button>
             <button type="button" onclick="window.v63QuickStartPractice()" class="v63-mode-card v63-btn-blue">
               <span class="ico">🎯</span>
               <span class="tit">Luyện từng câu</span>
@@ -16422,6 +16478,7 @@ function doPost(e) {
       if (typeof showToast === 'function') showToast('Đề này chưa có câu hỏi phù hợp để luyện từng câu. Em chọn "⚡ Thi thử" nhé!', 'warning');
       return;
     }
+    if (typeof window.v63StopPracticeDictation === 'function') window.v63StopPracticeDictation();
     pState = {
       mode: opts.mode || 'practice', // 'practice' | 'repair' | 'duel' | 'essay_only'
       title: opts.title || 'Ôn luyện nhanh',
@@ -16491,11 +16548,17 @@ function doPost(e) {
       interactHtml = `<div class="v63-p-ans-grid">${optsHtml}</div>`;
       const isRight = pState.answered && pState.chosenIdx === q.correctIndex;
       if (pState.answered) {
+        const rescueHit = (!isRight && typeof window.v66FindRescueSection === 'function')
+          ? window.v66FindRescueSection(q, pState.subject) : null;
+        const rescueBtn = rescueHit
+          ? `<div class="mt-2"><button type="button" onclick="window.v66OpenTheoryHub('${esc(rescueHit.packId)}', ${rescueHit.secIdx})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">📖 Mở nhanh bí kíp: ${esc(rescueHit.shortTitle)}</button></div>`
+          : '';
         feedbackHtml = `
           <div class="p-3.5 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3 ${isRight ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}">
             <div class="text-xs sm:text-sm font-bold flex-1 min-w-[200px]">
               ${isRight ? '🎉 Chính xác!' : `💡 Chưa đúng — Đáp án đúng là <b>${'ABCD'[q.correctIndex]}</b>. (Đã lưu vào mục Sửa câu sai)`}
               ${q.explanation ? `<div class="text-xs opacity-90 mt-1 font-semibold">${q.explanation}</div>` : ''}
+              ${rescueBtn}
             </div>
             <button type="button" onclick="window.v63PracticeNext()" class="v63-btn-3d v63-btn-blue py-2.5 px-5 text-sm shrink-0">${pState.idx + 1 < total ? 'Câu tiếp theo →' : 'Xem kết quả 🏆'}</button>
           </div>`;
@@ -16533,28 +16596,60 @@ function doPost(e) {
           </div>`;
       }
     } else if (isShort) {
+      const isEnQ = !!(q.en || /tiếng\s*anh|english/i.test(String(pState.title || '') + ' ' + String(pState.subject || '')));
+      if (!pState.dictLangManual) pState.dictLang = isEnQ ? 'en-US' : 'vi-VN';
+      const dictBarShort = !pState.answered ? `
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="v63PracticeDictBtn" onclick="window.v63TogglePracticeDictation('v63ShortInput')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-amber-300 bg-white hover:bg-amber-50 text-amber-800 text-xs font-black shadow-sm transition">
+            <span>🎙️</span><span>Đọc giọng nói thành văn bản</span>
+          </button>
+          <button type="button" id="v63PracticeDictLangBtn" onclick="window.v63TogglePracticeDictLang()" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-extrabold" title="Đổi ngôn ngữ nhận dạng giọng nói">${pState.dictLang === 'en-US' ? '🇬🇧 Anh' : '🇻🇳 Việt'}</button>
+          <button type="button" onclick="window.v63FocusPracticeInput('v63ShortInput')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-extrabold">⌨️ Gõ chữ</button>
+          <button type="button" onclick="window.v63ClearPracticeInput('v63ShortInput')" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-extrabold" title="Xóa nội dung để đọc/gõ lại">🧹 Xóa</button>
+          <span id="v63PracticeDictStatus" class="text-xs font-bold text-slate-500"></span>
+        </div>` : '';
       interactHtml = `
         <div class="space-y-2.5">
-          <input id="v63ShortInput" type="text" ${pState.answered ? 'disabled' : ''} value="${esc(pState.typedAnswer || '')}" oninput="window.v63PracticeType(this.value)" placeholder="${q.kind === 'error' ? 'Nhập dạng: từ sai -> từ đúng...' : 'Nhập câu trả lời của em vào đây...'}" class="w-full p-3.5 rounded-2xl border-2 border-amber-300 bg-amber-50/30 text-sm font-bold text-slate-800 outline-none focus:border-blue-500">
+          ${dictBarShort}
+          <input id="v63ShortInput" type="text" ${pState.answered ? 'disabled' : ''} value="${esc(pState.typedAnswer || '')}" oninput="window.v63PracticeType(this.value)" placeholder="${q.kind === 'error' ? 'Nhập dạng: từ sai -> từ đúng...' : 'Bấm 🎙️ để đọc hoặc gõ câu trả lời của em vào đây...'}" class="w-full p-3.5 rounded-2xl border-2 border-amber-300 bg-amber-50/30 text-sm font-bold text-slate-800 outline-none focus:border-blue-500">
           ${!pState.answered ? `<div class="text-right"><button type="button" onclick="window.v63PracticeSubmitNonMcq()" class="v63-btn-3d v63-btn-green py-2.5 px-5 text-sm">✔ Kiểm tra đáp án</button></div>` : ''}
         </div>`;
       if (pState.answered && pState.lastEval) {
         const ev = pState.lastEval;
+        const rescueHit = (ev.ratio < 0.75 && typeof window.v66FindRescueSection === 'function')
+          ? window.v66FindRescueSection(q, pState.subject) : null;
+        const rescueBtn = rescueHit
+          ? `<div class="mt-2"><button type="button" onclick="window.v66OpenTheoryHub('${esc(rescueHit.packId)}', ${rescueHit.secIdx})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">📖 Mở nhanh bí kíp: ${esc(rescueHit.shortTitle)}</button></div>`
+          : '';
         feedbackHtml = `
           <div class="p-3.5 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3 ${ev.ratio >= 0.99 ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'}">
             <div class="text-xs sm:text-sm font-bold flex-1 min-w-[200px]">
               <div>${ev.msg}</div>
               ${q.explanation ? `<div class="mt-1 text-emerald-800"><b>Đáp án chuẩn:</b> ${q.explanation}</div>` : ''}
+              ${rescueBtn}
             </div>
             <button type="button" onclick="window.v63PracticeNext()" class="v63-btn-3d v63-btn-blue py-2.5 px-5 text-sm shrink-0">${pState.idx + 1 < total ? 'Câu tiếp theo →' : 'Xem kết quả 🏆'}</button>
           </div>`;
       }
     } else {
-      // TỰ LUẬN: Khung gõ bài làm + Chấm ý tự động + Xem đáp án mẫu đầy đủ!
+      // TỰ LUẬN: Hỗ trợ Đọc giọng nói thành văn bản + Gõ phím + Chấm ý tự động + Xem đáp án mẫu đầy đủ!
+      const isEnQ = !!(q.en || /tiếng\s*anh|english/i.test(String(pState.title || '') + ' ' + String(pState.subject || '')));
+      if (!pState.dictLangManual) pState.dictLang = isEnQ ? 'en-US' : 'vi-VN';
+      const dictBarEssay = !pState.answered ? `
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="v63PracticeDictBtn" onclick="window.v63TogglePracticeDictation('v63EssayInput')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-purple-300 bg-white hover:bg-purple-50 text-purple-800 text-xs font-black shadow-sm transition">
+            <span>🎙️</span><span>Đọc giọng nói thành văn bản</span>
+          </button>
+          <button type="button" id="v63PracticeDictLangBtn" onclick="window.v63TogglePracticeDictLang()" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-extrabold" title="Đổi ngôn ngữ nhận dạng giọng nói">${pState.dictLang === 'en-US' ? '🇬🇧 Anh' : '🇻🇳 Việt'}</button>
+          <button type="button" onclick="window.v63FocusPracticeInput('v63EssayInput')" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-extrabold">⌨️ Gõ đánh máy</button>
+          <button type="button" onclick="window.v63ClearPracticeInput('v63EssayInput')" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-extrabold" title="Xóa nội dung để đọc/gõ lại">🧹 Xóa</button>
+          <span id="v63PracticeDictStatus" class="text-xs font-bold text-slate-500"></span>
+        </div>` : '';
       interactHtml = `
         <div class="space-y-2.5">
-          <div class="text-xs font-black text-purple-800 flex items-center gap-1.5"><span>✍️</span> Bài làm tự luận của em (gõ các ý chính rồi bấm kiểm tra để so với đáp án mẫu):</div>
-          <textarea id="v63EssayInput" rows="4" ${pState.answered ? 'disabled' : ''} oninput="window.v63PracticeType(this.value)" placeholder="Nhập câu trả lời tự luận của em vào đây..." class="w-full p-3.5 rounded-2xl border-2 border-purple-200 bg-purple-50/20 text-sm font-semibold text-slate-800 outline-none focus:border-purple-500 leading-relaxed">${esc(pState.typedAnswer || '')}</textarea>
+          <div class="text-xs font-black text-purple-800 flex items-center gap-1.5"><span>✍️</span> Bài làm tự luận của em (bấm <b>🎙️ Đọc giọng nói</b> hoặc gõ các ý chính rồi kiểm tra):</div>
+          ${dictBarEssay}
+          <textarea id="v63EssayInput" rows="4" ${pState.answered ? 'disabled' : ''} oninput="window.v63PracticeType(this.value)" placeholder="Bấm 🎙️ Đọc giọng nói thành văn bản hoặc gõ câu trả lời tự luận của em vào đây..." class="w-full p-3.5 rounded-2xl border-2 border-purple-200 bg-purple-50/20 text-sm font-semibold text-slate-800 outline-none focus:border-purple-500 leading-relaxed">${esc(pState.typedAnswer || '')}</textarea>
           ${!pState.answered ? `
             <div class="flex flex-wrap justify-end gap-2">
               <button type="button" onclick="window.v63PracticeSubmitNonMcq(true)" class="px-4 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-xs font-black">👁️ Xem đáp án mẫu luôn</button>
@@ -16634,6 +16729,127 @@ function doPost(e) {
       </div>`;
   }
 
+  let v63PracticeRec = null;
+
+  window.v63StopPracticeDictation = function (keepStatus) {
+    if (v63PracticeRec) {
+      const r = v63PracticeRec;
+      v63PracticeRec = null;
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
+      try { r.stop(); } catch (_) {}
+    }
+    const btn = $('v63PracticeDictBtn');
+    const st = $('v63PracticeDictStatus');
+    if (btn) {
+      btn.classList.remove('v63-mic-recording');
+      btn.innerHTML = '<span>🎙️</span><span>Đọc giọng nói thành văn bản</span>';
+    }
+    if (st && !keepStatus) st.textContent = '';
+  };
+
+  window.v63TogglePracticeDictLang = function () {
+    if (!pState) return;
+    window.v63StopPracticeDictation();
+    pState.dictLang = (pState.dictLang === 'en-US') ? 'vi-VN' : 'en-US';
+    pState.dictLangManual = true;
+    const lb = $('v63PracticeDictLangBtn');
+    if (lb) lb.textContent = pState.dictLang === 'en-US' ? '🇬🇧 Anh' : '🇻🇳 Việt';
+    const st = $('v63PracticeDictStatus');
+    if (st) st.textContent = 'Đã chuyển nhận dạng giọng nói sang ' + (pState.dictLang === 'en-US' ? 'Tiếng Anh (en-US)' : 'Tiếng Việt (vi-VN)');
+  };
+
+  window.v63FocusPracticeInput = function (inputId) {
+    window.v63StopPracticeDictation();
+    const el = $(inputId);
+    if (el) el.focus();
+  };
+
+  window.v63ClearPracticeInput = function (inputId) {
+    window.v63StopPracticeDictation();
+    const el = $(inputId);
+    if (el) {
+      el.value = '';
+      el.focus();
+    }
+    if (pState) pState.typedAnswer = '';
+  };
+
+  window.v63TogglePracticeDictation = function (inputId) {
+    if (v63PracticeRec) {
+      window.v63StopPracticeDictation();
+      return;
+    }
+    if (typeof window.v64StopSpeech === 'function') window.v64StopSpeech();
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const st = $('v63PracticeDictStatus');
+    const btn = $('v63PracticeDictBtn');
+    const el = $(inputId || 'v63EssayInput') || $('v63EssayInput') || $('v63ShortInput');
+    if (!SR) {
+      const msg = 'Trình duyệt chưa hỗ trợ đọc giọng nói trực tiếp. Hãy dùng Chrome/Edge hoặc bấm micro 🎙️ trên bàn phím điện thoại.';
+      if (st) st.textContent = msg;
+      if (typeof showToast === 'function') showToast(msg, 'warning');
+      return;
+    }
+    if (!el) return;
+
+    const base = el.value ? el.value.replace(/\s+$/, '') : '';
+    const rec = new SR();
+    const lang = (pState && pState.dictLang) ? pState.dictLang : 'vi-VN';
+    rec.lang = lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    v63PracticeRec = rec;
+
+    rec.onresult = e => {
+      if (rec !== v63PracticeRec) return;
+      let finalTxt = '', interimTxt = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const t = String(e.results[i][0].transcript || '').trim();
+        if (!t) continue;
+        if (e.results[i].isFinal) finalTxt += (finalTxt ? ' ' : '') + t;
+        else interimTxt += (interimTxt ? ' ' : '') + t;
+      }
+      const spoken = [finalTxt, interimTxt].filter(Boolean).join(' ');
+      const merged = base ? (spoken ? base + ' ' + spoken : base) : spoken;
+      el.value = merged;
+      if (pState) pState.typedAnswer = merged;
+    };
+
+    rec.onerror = e => {
+      const code = e && e.error ? e.error : 'không xác định';
+      let msg = 'Lỗi micro: ' + code + '.';
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        msg = 'Chưa cấp quyền micro — em hãy bấm Cho phép micro trên thanh địa chỉ trình duyệt nhé.';
+      } else if (code === 'no-speech') {
+        msg = 'Chưa nghe thấy tiếng nói, em bấm micro và nói rõ hơn nhé.';
+      } else if (code === 'audio-capture') {
+        msg = 'Không tìm thấy micro trên thiết bị này.';
+      }
+      if (st) st.textContent = msg;
+      window.v63StopPracticeDictation(true);
+    };
+
+    rec.onend = () => {
+      if (v63PracticeRec === rec) {
+        window.v63StopPracticeDictation();
+      }
+    };
+
+    try {
+      rec.start();
+      if (btn) {
+        btn.classList.add('v63-mic-recording');
+        btn.innerHTML = '<span>⏹️</span><span>Dừng đọc (Đang nghe...)</span>';
+      }
+      if (st) st.textContent = '🔴 Đang nghe (' + (lang === 'en-US' ? 'Tiếng Anh' : 'Tiếng Việt') + ')... nói xong bấm Dừng';
+    } catch (err) {
+      v63PracticeRec = null;
+      if (st) st.textContent = 'Không bật được micro: ' + (err && err.message ? err.message : err);
+    }
+  };
+
   window.v63PracticeType = val => { if (pState) pState.typedAnswer = val; };
   window.v63PracticePickTf = (i, ch) => {
     if (!pState || pState.answered) return;
@@ -16642,6 +16858,7 @@ function doPost(e) {
   };
 
   window.v63PracticeSubmitNonMcq = peekOnly => {
+    window.v63StopPracticeDictation();
     if (!pState || pState.answered) return;
     const q = pState.questions[pState.idx];
     pState.answered = true;
@@ -16750,12 +16967,14 @@ function doPost(e) {
   };
 
   window.v63PracticeNext = () => {
+    window.v63StopPracticeDictation();
     if (!pState) return;
     if (pState.idx + 1 < pState.questions.length) {
       pState.idx++;
       pState.answered = false;
       pState.chosenIdx = -1;
       pState.typedAnswer = '';
+      pState.dictLangManual = false;
       pState.tfPicks = [];
       pState.lastEval = null;
       pState.eliminated = [];
@@ -16837,6 +17056,7 @@ function doPost(e) {
   }
 
   window.v63ClosePractice = () => {
+    window.v63StopPracticeDictation();
     const m = $('v63PracticeModal');
     if (m) m.classList.remove('open');
     pState = null;
@@ -17759,6 +17979,1910 @@ function doPost(e) {
       injectVoiceTabIntoStudio();
     }, 35);
   }).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
+
+<!-- ===== V28 (V6.6): BÍ KÍP LÝ THUYẾT TƯƠNG TÁC (THẺ CÔNG THỨC + FLASHCARD LẬT 3D + GAME PHÂN LOẠI 30S + NẠP DOCX LÝ THUYẾT RIÊNG) ===== -->
+<style id="v66-theory-hub-style">
+  /* Teacher Theory Upload Box inside #v30Library */
+  #v66TeacherTheoryBox {
+    margin: 12px 0 6px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    border: 2px dashed #14b8a6;
+    background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%);
+  }
+  body.v22-student-mode #v66TeacherTheoryBox { display: none !important; }
+  .v66-t-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 10px;
+  }
+  .v66-t-title { font-size: 14px; font-weight: 900; color: #0f766e; display: flex; align-items: center; gap: 6px; }
+  .v66-t-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 9px; margin-top: 10px; }
+  .v66-t-item {
+    background: #fff; border: 1.5px solid #ccfbf1; border-radius: 13px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 6px; box-shadow: 0 3px 10px rgba(15,118,110,.06);
+  }
+
+  /* Student Fullscreen Theory Hub Modal — matching mockup */
+  #v66TheoryModal {
+    position: fixed; inset: 0; z-index: 99992;
+    display: none; align-items: flex-start; justify-content: center;
+    padding: 14px; overflow-y: auto;
+    background:
+      radial-gradient(circle at 12% 16%, rgba(255,255,255,.85) 0 80px, transparent 130px),
+      radial-gradient(circle at 88% 22%, rgba(255,255,255,.82) 0 110px, transparent 170px),
+      radial-gradient(circle at 75% 84%, rgba(255,255,255,.75) 0 95px, transparent 155px),
+      linear-gradient(180deg, #93d5ff 0%, #c8ecff 46%, #e6f6ff 100%);
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  }
+  #v66TheoryModal.open { display: flex; }
+  .v66-shell {
+    width: 100%; max-width: 1120px; margin: 4px auto 28px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  /* Top Rounded White Header Bar */
+  .v66-topbar {
+    background: rgba(255,255,255,.97);
+    border: 2.5px solid #ffffff;
+    border-radius: 26px;
+    padding: 12px 18px;
+    box-shadow: 0 10px 28px rgba(14,116,144,.14), 0 3px 0 #bae6fd;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .v66-back-btn {
+    border: none; cursor: pointer;
+    background: linear-gradient(180deg, #38bdf8, #0ea5e9);
+    color: #fff; font-weight: 900; font-size: 13px;
+    padding: 9px 16px; border-radius: 999px;
+    box-shadow: 0 4px 0 #0369a1;
+    transition: transform .12s ease;
+  }
+  .v66-back-btn:active { transform: translateY(3px); }
+  .v66-main-title {
+    font-size: clamp(16px, 2.3vw, 22px); font-weight: 900; color: #0f172a;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .v66-top-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .v66-pill-prog {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #ecfdf5; border: 2px solid #86efac; border-radius: 999px;
+    padding: 6px 13px; font-size: 12.5px; font-weight: 900; color: #166534;
+  }
+  .v66-mini-bar {
+    width: 58px; height: 7px; border-radius: 999px; background: #bbf7d0; overflow: hidden;
+  }
+  .v66-mini-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #16a34a); border-radius: 999px; transition: width .3s ease; }
+  .v66-pill-xp {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: linear-gradient(135deg, #8b5cf6, #6366f1);
+    color: #fff; font-size: 12.5px; font-weight: 900;
+    padding: 7px 14px; border-radius: 999px;
+    box-shadow: 0 3px 0 #4338ca;
+  }
+
+  /* 3 Chunky Rounded Mode Tabs */
+  .v66-tabs {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  }
+  @media (max-width: 640px) { .v66-tabs { grid-template-columns: 1fr; gap: 8px; } }
+  .v66-tab {
+    border: none; cursor: pointer;
+    border-radius: 20px; padding: 13px 16px;
+    font-size: 14.5px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform .13s ease, filter .15s ease;
+  }
+  .v66-tab:active { transform: translateY(3px); }
+  .v66-tab.is-active {
+    background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    color: #fff; box-shadow: 0 5px 0 #1e40af, 0 10px 22px rgba(37,99,235,.26);
+  }
+  .v66-tab.tab-flash:not(.is-active) {
+    background: linear-gradient(180deg, #eef2ff, #dbeafe);
+    color: #3730a3; box-shadow: 0 4px 0 #a5b4fc;
+  }
+  .v66-tab.tab-game:not(.is-active) {
+    background: linear-gradient(180deg, #ecfeff, #ccfbf1);
+    color: #0f766e; box-shadow: 0 4px 0 #5eead4;
+  }
+  .v66-tab.tab-cards:not(.is-active) {
+    background: linear-gradient(180deg, #f0f9ff, #e0f2fe);
+    color: #0369a1; box-shadow: 0 4px 0 #7dd3fc;
+  }
+
+  /* Section Stepper Pills */
+  .v66-stepper {
+    display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .v66-step-pill {
+    flex: 0 0 auto; cursor: pointer;
+    padding: 7px 13px; border-radius: 999px;
+    border: 2px solid #bae6fd; background: rgba(255,255,255,.92);
+    color: #334155; font-size: 12px; font-weight: 800;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: all .14s ease;
+  }
+  .v66-step-pill:hover { border-color: #38bdf8; background: #fff; }
+  .v66-step-pill.active {
+    background: #0284c7; border-color: #0284c7; color: #fff;
+    box-shadow: 0 4px 12px rgba(2,132,199,.25);
+  }
+  .v66-step-pill.done:not(.active) {
+    background: #ecfdf5; border-color: #4ade80; color: #166534;
+  }
+
+  /* Two-Column Main Layout (matches mockup) */
+  .v66-grid {
+    display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr); gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 880px) { .v66-grid { grid-template-columns: 1fr; } }
+
+  .v66-card {
+    background: rgba(255,255,255,.97);
+    border: 2.5px solid #ffffff;
+    border-radius: 26px;
+    padding: 20px 22px;
+    box-shadow: 0 12px 30px rgba(14,116,144,.13), 0 4px 0 #bae6fd;
+  }
+
+  /* Colorful Brick-Style Formula Blocks */
+  .v66-formula-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+    margin: 12px 0;
+  }
+  .v66-brick {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 9px 14px; border-radius: 14px;
+    font-weight: 900; font-size: 14.5px; color: #fff;
+    letter-spacing: .01em;
+  }
+  .v66-brick.c0 { background: linear-gradient(180deg, #3b82f6, #2563eb); box-shadow: 0 4px 0 #1d4ed8; }
+  .v66-brick.c1 { background: linear-gradient(180deg, #fbbf24, #f59e0b); box-shadow: 0 4px 0 #b45309; color: #fff; }
+  .v66-brick.c2 { background: linear-gradient(180deg, #c084fc, #9333ea); box-shadow: 0 4px 0 #6b21a8; }
+  .v66-brick.c3 { background: linear-gradient(180deg, #4ade80, #16a34a); box-shadow: 0 4px 0 #15803d; }
+  .v66-brick.c4 { background: linear-gradient(180deg, #fb7185, #e11d48); box-shadow: 0 4px 0 #9f1239; }
+  .v66-plus { font-size: 18px; font-weight: 900; color: #64748b; padding: 0 2px; }
+
+  /* Rule Pills Grid */
+  .v66-rule-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px;
+    margin: 12px 0;
+  }
+  @media (max-width: 600px) { .v66-rule-grid { grid-template-columns: 1fr; } }
+  .v66-rule-pill {
+    background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px;
+    padding: 10px 12px; font-size: 13px; font-weight: 700; color: #1e293b; line-height: 1.45;
+  }
+  .v66-rule-pill b { color: #0f172a; }
+
+  /* Inline Interactive Preview Card + Dual Audio Buttons */
+  .v66-inline-preview {
+    background: #f0f9ff; border: 2px solid #bae6fd; border-radius: 20px;
+    padding: 12px 14px; margin: 14px 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  }
+  .v66-preview-flip {
+    flex: 1; min-width: 190px; cursor: pointer;
+    background: #fff; border: 2px solid #cbd5e1; border-radius: 15px;
+    padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 17px; font-weight: 900; color: #0f172a;
+    box-shadow: 0 4px 0 #cbd5e1; transition: transform .14s ease, border-color .15s ease;
+  }
+  .v66-preview-flip:hover { border-color: #38bdf8; }
+  .v66-preview-flip:active { transform: translateY(2px); }
+  .v66-audio-btn {
+    border: none; cursor: pointer; border-radius: 14px; padding: 10px 15px;
+    font-size: 13px; font-weight: 900; color: #fff;
+    display: inline-flex; align-items: center; gap: 6px; transition: transform .12s ease;
+  }
+  .v66-audio-btn:active { transform: translateY(2px); }
+  .v66-audio-normal { background: linear-gradient(180deg, #3b82f6, #1d4ed8); box-shadow: 0 4px 0 #1e40af; }
+  .v66-audio-slow { background: linear-gradient(180deg, #4ade80, #16a34a); box-shadow: 0 4px 0 #15803d; }
+
+  /* Red-tinted Pitfall Callout Box */
+  .v66-warn-box {
+    background: #fef2f2; border: 2px solid #fecaca; border-radius: 16px;
+    padding: 11px 14px; margin-top: 12px;
+    color: #991b1b; font-size: 13px; font-weight: 800; line-height: 1.45;
+    display: flex; align-items: flex-start; gap: 8px;
+  }
+
+  /* Right Column Mini-Sorting Widget & Buckets */
+  .v66-owl-stage {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    margin: 12px 0 14px; min-height: 102px;
+  }
+  .v66-word-chip {
+    background: #fff; border: 2.5px solid #fde68a; border-radius: 18px;
+    padding: 13px 22px; font-size: 20px; font-weight: 900; color: #0f172a;
+    box-shadow: 0 8px 20px rgba(245,158,11,.18), 0 4px 0 #fcd34d;
+    transform: rotate(-2deg); transition: transform .18s ease, background .18s ease;
+    text-align: center;
+  }
+  .v66-word-chip.ok { background: #dcfce7; border-color: #22c55e; transform: scale(1.06); }
+  .v66-word-chip.err { background: #fee2e2; border-color: #ef4444; transform: translateX(6px); }
+
+  .v66-buckets {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;
+  }
+  .v66-bucket {
+    border: none; cursor: pointer; position: relative;
+    border-radius: 18px 18px 24px 24px;
+    padding: 16px 10px 14px; text-align: center; color: #fff;
+    font-weight: 900; font-size: 13.5px; line-height: 1.25;
+    transition: transform .13s ease, filter .14s ease;
+  }
+  .v66-bucket:hover { filter: brightness(1.05); transform: translateY(-2px); }
+  .v66-bucket:active { transform: translateY(3px); }
+  .v66-bucket.left {
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    box-shadow: inset 0 6px 0 rgba(255,255,255,.32), 0 6px 0 #15803d, 0 10px 18px rgba(22,163,74,.24);
+  }
+  .v66-bucket.right {
+    background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+    box-shadow: inset 0 6px 0 rgba(255,255,255,.32), 0 6px 0 #c2410c, 0 10px 18px rgba(234,88,12,.24);
+  }
+  .v66-bucket .b-ico { font-size: 24px; display: block; margin-bottom: 4px; }
+
+  .v66-checkin-cta {
+    width: 100%; border: none; cursor: pointer;
+    border-radius: 18px; padding: 14px 16px;
+    background: linear-gradient(180deg, #34d399, #059669);
+    color: #fff; font-size: 15px; font-weight: 900;
+    box-shadow: 0 5px 0 #065f46, 0 10px 22px rgba(5,150,105,.28);
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    transition: transform .13s ease;
+  }
+  .v66-checkin-cta:active { transform: translateY(3px); }
+
+  /* 3D Flip Flashcard Deck (Tab 2) */
+  .v66-fc-stage { perspective: 1100px; max-width: 560px; margin: 16px auto; }
+  .v66-fc-card {
+    position: relative; width: 100%; min-height: 250px;
+    transform-style: preserve-3d; transition: transform .52s cubic-bezier(.22,.8,.36,1);
+    cursor: pointer;
+  }
+  .v66-fc-card.flipped { transform: rotateY(180deg); }
+  .v66-fc-face {
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border-radius: 26px; padding: 26px 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    box-shadow: 0 14px 32px rgba(37,99,235,.14);
+  }
+  .v66-fc-front {
+    background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+    border: 3px solid #93c5fd;
+  }
+  .v66-fc-back {
+    background: linear-gradient(135deg, #ecfdf5 0%, #fef9c3 100%);
+    border: 3px solid #4ade80;
+    transform: rotateY(180deg);
+  }
+
+  /* Vocab / Pronunciation Audio Chips */
+  .v66-vocab-chip {
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    padding: 6px 11px; border-radius: 999px;
+    background: #eff6ff; border: 1.5px solid #93c5fd;
+    color: #1e3a8a; font-size: 12.5px; font-weight: 800;
+    transition: all .14s ease;
+  }
+  .v66-vocab-chip:hover { background: #dbeafe; transform: translateY(-1px); }
+
+  /* Check-in Drawer */
+  .v66-chk-opt {
+    width: 100%; text-align: left; cursor: pointer;
+    padding: 11px 14px; border-radius: 14px;
+    border: 2px solid #cbd5e1; background: #fff;
+    font-size: 13.5px; font-weight: 800; color: #0f172a;
+    transition: all .13s ease;
+  }
+  .v66-chk-opt:hover:not(:disabled) { border-color: #38bdf8; background: #f0f9ff; }
+  .v66-chk-opt.is-ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+  .v66-chk-opt.is-bad { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+</style>
+
+<script id="v66-theory-hub-script">
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'thithu_theory_packs_v1';
+  const MASTERY_PREFIX = 'thithu_theory_mastery_v1_';
+
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const normText = s => String(s || '')
+    .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+
+  function getUserKey() {
+    const stu = (typeof window.v45GetCurrentStudent === 'function') ? window.v45GetCurrentStudent() : null;
+    return (stu && (stu.username || stu.name)) ? String(stu.username || stu.name).toLowerCase() : 'guest';
+  }
+
+  function readJSON(k, fb) {
+    try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (_) { return fb; }
+  }
+  function writeJSON(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  // =========================================================================
+  // 1. GÓI BÍ KÍP MẪU CÓ SẴN TỪ FILE "Lý thuyết Tiếng Anh 6.docx" (7 MỤC ĐẦY ĐỦ)
+  // =========================================================================
+  function createBuiltinEnglish6Pack() {
+    return {
+      id: 'theory_tieng_anh_6_builtin',
+      name: 'Bí kíp Lý thuyết Tiếng Anh 6',
+      subject: 'Tiếng Anh',
+      grade: 'Lớp 6',
+      isEnglish: true,
+      isBuiltIn: true,
+      subtitle: 'Tài liệu ôn tập ngữ pháp & từ vựng tách riêng — không ghép vào đề thi',
+      sourceNote: 'Nguồn: PART I – LÝ THUYẾT trong đề cương ôn thi cuối học kì I Tiếng Anh 6.',
+      updatedAt: '2026-12-20T12:00:00.000Z',
+      sections: [
+        {
+          id: 'en6_s1',
+          num: 1,
+          title: '1. So sánh hơn của tính từ',
+          badge: 'Comparative Adjectives',
+          keywords: ['comparative', 'than', 'older', 'bigger', 'hotter', 'happier', 'quieter', 'better', 'worse', 'farther', 'further', 'more ', 'so sanh hon', 'tinh tu ngan', 'tinh tu dai'],
+          formulas: [
+            { label: 'Tính từ ngắn', blocks: ['S', 'be', 'adj-er', 'than', 'đối tượng'], example: 'My school is bigger than yours.' },
+            { label: 'Tính từ dài', blocks: ['S', 'be', 'more + adj', 'than', 'đối tượng'], example: 'This city is more modern than that town.' }
+          ],
+          rules: [
+            '<b>Thông thường thêm -er:</b> old → older; near → nearer.',
+            '<b>Kết thúc bằng -e (+r):</b> nice → nicer.',
+            '<b>1 nguyên âm + 1 phụ âm cuối (gấp đôi phụ âm):</b> big → bigger; hot → hotter.',
+            '<b>Phụ âm + y (đổi y → i + er):</b> happy → happier; pretty → prettier.',
+            '<b>2 âm tiết đuôi -et, -ow, -le, -er, -y (dùng -er):</b> quiet → quieter; narrow → narrower; simple → simpler; clever → cleverer.',
+            '<b>Dạng bất quy tắc:</b> good → better; bad → worse; far → farther/further; much/many → more; little → less; old → older/elder.'
+          ],
+          warnings: [
+            'Không dùng cả "more" lẫn "-er" cùng lúc (sai: more bigger → đúng: bigger).',
+            'Nhớ thuộc 6 tính từ bất quy tắc: good → better, bad → worse, far → farther/further, much/many → more, little → less.'
+          ],
+          flashcards: [
+            { front: 'old', back: 'older / elder', rule: 'Thêm -er (hoặc bất quy tắc elder)', speak: 'old, older' },
+            { front: 'near', back: 'nearer', rule: 'Thông thường thêm -er', speak: 'near, nearer' },
+            { front: 'nice', back: 'nicer', rule: 'Kết thúc bằng -e: chỉ thêm -r', speak: 'nice, nicer' },
+            { front: 'big', back: 'bigger', rule: 'Gấp đôi phụ âm cuối + er', speak: 'big, bigger' },
+            { front: 'hot', back: 'hotter', rule: 'Gấp đôi phụ âm cuối + er', speak: 'hot, hotter' },
+            { front: 'happy', back: 'happier', rule: 'Phụ âm + y → đổi y thành i + er', speak: 'happy, happier' },
+            { front: 'pretty', back: 'prettier', rule: 'Phụ âm + y → đổi y thành i + er', speak: 'pretty, prettier' },
+            { front: 'quiet', back: 'quieter', rule: '2 âm tiết đuôi -et: dùng -er', speak: 'quiet, quieter' },
+            { front: 'narrow', back: 'narrower', rule: '2 âm tiết đuôi -ow: dùng -er', speak: 'narrow, narrower' },
+            { front: 'simple', back: 'simpler', rule: '2 âm tiết đuôi -le: thêm -r', speak: 'simple, simpler' },
+            { front: 'clever', back: 'cleverer', rule: '2 âm tiết đuôi -er: dùng -er', speak: 'clever, cleverer' },
+            { front: 'good', back: 'better', rule: 'Bất quy tắc (Irregular)', speak: 'good, better' },
+            { front: 'bad', back: 'worse', rule: 'Bất quy tắc (Irregular)', speak: 'bad, worse' },
+            { front: 'far', back: 'farther / further', rule: 'Bất quy tắc (Irregular)', speak: 'far, farther, further' },
+            { front: 'much / many', back: 'more', rule: 'Bất quy tắc (Irregular)', speak: 'much, many, more' },
+            { front: 'little', back: 'less', rule: 'Bất quy tắc (Irregular)', speak: 'little, less' }
+          ],
+          sortGameId: 'sg_comp',
+          checkQuestions: [
+            { q: 'Dạng so sánh hơn đúng của tính từ "big" là gì?', opts: ['biger', 'bigger', 'more big', 'more bigger'], ans: 1, exp: '"big" có 1 nguyên âm + 1 phụ âm cuối → gấp đôi g rồi thêm -er: bigger.' },
+            { q: 'Dạng so sánh hơn đúng của tính từ bất quy tắc "bad" là gì?', opts: ['badder', 'more bad', 'worse', 'worst'], ans: 2, exp: 'Bất quy tắc: good → better, bad → worse.' },
+            { q: 'Chọn câu đúng ngữ pháp với tính từ dài "expensive":', opts: ['This bag is expensiver than that one.', 'This bag is more expensive than that one.', 'This bag is more expensiver than that one.', 'This bag is expensive than that one.'], ans: 1, exp: 'Tính từ dài dùng: S + be + more + adj + than.' }
+          ]
+        },
+        {
+          id: 'en6_s2',
+          num: 2,
+          title: '2. Should / Shouldn’t',
+          badge: 'Lời khuyên (Advice)',
+          keywords: ['should', 'shouldn', 'loi khuyen', 'advice'],
+          formulas: [
+            { label: 'Khẳng định / Phủ định', blocks: ['S', 'should / shouldn’t', 'V nguyên mẫu'], example: 'You should brush your teeth before bed.' },
+            { label: 'Câu hỏi Yes / No', blocks: ['Should', 'S', 'V nguyên mẫu ...?'], example: 'Should we visit Hue? — Yes, we should.' }
+          ],
+          rules: [
+            '<b>Chức năng:</b> Dùng để đưa ra lời khuyên nên hoặc không nên làm gì.',
+            '<b>Khẳng định:</b> S + should + V nguyên mẫu.',
+            '<b>Phủ định:</b> S + shouldn’t + V nguyên mẫu.',
+            '<b>Trả lời câu hỏi:</b> Yes, S + should. / No, S + shouldn’t.'
+          ],
+          warnings: [
+            'Sau should / shouldn’t KHÔNG dùng "to" (sai: should to go → đúng: should go).',
+            'Động từ sau should / shouldn’t luôn để nguyên mẫu, KHÔNG chia theo chủ ngữ (sai: He shoulds / He should goes).'
+          ],
+          flashcards: [
+            { front: 'You should ___ (clean) your room.', back: 'clean (V nguyên mẫu)', rule: 'Sau should không chia động từ', speak: 'You should clean your room.' },
+            { front: 'He shouldn’t ___ (eat) too much candy.', back: 'eat (không thêm to)', rule: 'Sau shouldn’t không dùng "to"', speak: 'He should not eat too much candy.' },
+            { front: 'Should I bring an umbrella?', back: 'Yes, you should. / No, you shouldn’t.', rule: 'Cách trả lời câu hỏi với Should', speak: 'Should I bring an umbrella? Yes, you should.' }
+          ],
+          sortGameId: 'sg_should_must',
+          checkQuestions: [
+            { q: 'Chọn câu đúng khi khuyên bạn nên uống nhiều nước:', opts: ['You should to drink more water.', 'You should drinks more water.', 'You should drink more water.', 'You should drinking more water.'], ans: 2, exp: 'Cấu trúc: S + should + V nguyên mẫu (không dùng "to", không thêm -s/-ing).' },
+            { q: 'She ___ break things at Tet. (Không nên làm vỡ đồ ngày Tết)', opts: ['should', 'shouldn’t', 'should to', 'shouldn’t to'], ans: 1, exp: 'Đưa ra lời khuyên không nên làm gì → dùng shouldn’t + V nguyên mẫu.' },
+            { q: '"Should we go out now?" — Trả lời đồng ý đúng là:', opts: ['Yes, we do.', 'Yes, we are.', 'Yes, we should.', 'Yes, we should go to.'], ans: 2, exp: 'Câu hỏi với Should trả lời ngắn: Yes, S + should. / No, S + shouldn’t.' }
+          ]
+        },
+        {
+          id: 'en6_s3',
+          num: 3,
+          title: '3. Must / Mustn’t',
+          badge: 'Bắt buộc & Cấm đoán',
+          keywords: ['must', 'mustn', 'bat buoc', 'cam doan', 'khong duoc phep'],
+          formulas: [
+            { label: 'Cấu trúc chuẩn', blocks: ['S', 'must / mustn’t', 'V nguyên mẫu'], example: 'You must wear a helmet. / You mustn’t litter here.' }
+          ],
+          rules: [
+            '<b>Must:</b> Diễn tả sự cần thiết, bắt buộc hoặc trách nhiệm phải làm.',
+            '<b>Mustn’t:</b> Diễn tả điều bị cấm, tuyệt đối không được phép làm.',
+            '<b>Động từ theo sau:</b> Luôn là V nguyên mẫu không "to", không chia theo chủ ngữ.'
+          ],
+          warnings: [
+            'Mustn’t nghĩa là "KHÔNG ĐƯỢC PHÉP / CẤM" (mức độ mạnh hơn nhiều so với shouldn’t).',
+            'Không thêm "to" hay "-s/-ed/-ing" sau must / mustn’t.'
+          ],
+          flashcards: [
+            { front: 'Must', back: 'Phải / Bắt buộc / Trách nhiệm', rule: 'S + must + V nguyên mẫu', speak: 'You must arrive on time.' },
+            { front: 'Mustn’t', back: 'Không được phép / Bị cấm', rule: 'S + mustn’t + V nguyên mẫu', speak: 'You must not pick flowers in the park.' },
+            { front: 'You mustn’t ___ (run) in the museum.', back: 'run (V nguyên mẫu)', rule: 'Không thêm to hoặc -ing sau mustn’t', speak: 'You must not run in the museum.' }
+          ],
+          sortGameId: 'sg_should_must',
+          checkQuestions: [
+            { q: 'Biển báo cấm dẫm lên cỏ trong công viên: "You ___ walk on the grass."', opts: ['must', 'mustn’t', 'should', 'must to'], ans: 1, exp: 'Điều không được phép / bị cấm dùng mustn’t + V nguyên mẫu.' },
+            { q: 'Students ___ arrive at school on time. (Quy định bắt buộc)', opts: ['must', 'mustn’t', 'must to', 'musts'], ans: 0, exp: 'Sự cần thiết, bắt buộc hoặc trách nhiệm dùng must + V nguyên mẫu.' },
+            { q: 'Câu nào viết ĐÚNG ngữ pháp?', opts: ['He must finishes his homework.', 'He must to finish his homework.', 'He must finish his homework.', 'He must finishing his homework.'], ans: 2, exp: 'Sau must động từ luôn ở dạng nguyên mẫu: finish.' }
+          ]
+        },
+        {
+          id: 'en6_s4',
+          num: 4,
+          title: '4. Danh từ đếm được & không đếm được',
+          badge: 'Countable & Uncountable',
+          keywords: ['countable', 'uncountable', 'bread', 'cream', 'nature', 'weather', 'dem duoc', 'khong dem duoc'],
+          formulas: [
+            { label: 'Danh từ đếm được', blocks: ['a / an / số đếm', 'Danh từ số ít / số nhiều (-s/-es)'], example: 'an apple, two apples, three books' },
+            { label: 'Danh từ không đếm được', blocks: ['KHÔNG a/an', 'Danh từ không đếm được', 'V (số ít)'], example: 'The weather is nice. / Some bread, cream, nature' }
+          ],
+          rules: [
+            '<b>Danh từ đếm được:</b> Có thể đếm trực tiếp bằng số (1, 2, 3…); có dạng số ít và số nhiều; dùng được với a/an và số đếm.',
+            '<b>Danh từ không đếm được:</b> Không đếm trực tiếp bằng số; không có dạng số nhiều; động từ theo sau thường chia ở số ít.',
+            '<b>4 từ trọng tâm trong đề cương:</b> <b>bread</b> (bánh mì), <b>cream</b> (kem), <b>nature</b> (thiên nhiên), <b>weather</b> (thời tiết).'
+          ],
+          warnings: [
+            'KHÔNG dùng a / an và KHÔNG thêm -s vào danh từ không đếm được (sai: a bread, weathers → đúng: some bread, weather).',
+            'Động từ theo sau danh từ không đếm được chia ở số ít (The weather IS sunny, không dùng ARE).'
+          ],
+          flashcards: [
+            { front: 'bread', back: 'Danh từ KHÔNG đếm được (bánh mì)', rule: 'Không dùng "a bread" → dùng "some bread"', speak: 'bread, some bread' },
+            { front: 'cream', back: 'Danh từ KHÔNG đếm được (kem)', rule: 'Không đếm trực tiếp bằng số', speak: 'cream, sun cream' },
+            { front: 'nature', back: 'Danh từ KHÔNG đếm được (thiên nhiên)', rule: 'Động từ theo sau chia số ít', speak: 'nature, natural wonder' },
+            { front: 'weather', back: 'Danh từ KHÔNG đếm được (thời tiết)', rule: 'Không dùng "a weather"', speak: 'weather, the weather is nice' }
+          ],
+          sortGameId: 'sg_count',
+          checkQuestions: [
+            { q: 'Từ nào sau đây là danh từ KHÔNG đếm được trong đề cương?', opts: ['book', 'weather', 'friend', 'island'], ans: 1, exp: '4 từ không đếm được trọng tâm: bread, cream, nature, weather.' },
+            { q: 'Chọn câu viết ĐÚNG ngữ pháp:', opts: ['There is a bread on the table.', 'There are some breads on the table.', 'There is some bread on the table.', 'The weather are very cold today.'], ans: 2, exp: 'bread không đếm được → không dùng a/an, không thêm -s, đi với động từ số ít "is".' },
+            { q: 'Động từ theo sau danh từ không đếm được thường chia ở dạng nào?', opts: ['Số ít', 'Số nhiều', 'Nguyên mẫu có to', 'Quá khứ'], ans: 0, exp: 'Danh từ không đếm được luôn đi với động từ số ít (is / was / V-s).' }
+          ]
+        },
+        {
+          id: 'en6_s5',
+          num: 5,
+          title: '5. A / An / Some / Any',
+          badge: 'Mạo từ & Lượng từ',
+          keywords: ['some', 'any', 'a/an', ' a ', ' an ', 'khẳng định', 'phủ định', 'lời mời'],
+          formulas: [
+            { label: 'A / An', blocks: ['a / an', 'Danh từ đếm được số ít'], example: 'a backpack, an island, an hour' },
+            { label: 'Some / Any', blocks: ['some (+ / lời mời)', 'any (- / câu hỏi ?)'], example: 'I have some books. / Do you have any milk?' }
+          ],
+          rules: [
+            '<b>a / an:</b> Dùng với danh từ đếm được số ít; chọn <b>a</b> hay <b>an</b> dựa vào <b>âm đầu</b> (nguyên âm / phụ âm) khi phát âm từ đó.',
+            '<b>some:</b> Thường dùng trong <b>câu khẳng định (+)</b>, hoặc <b>lời mời / yêu cầu</b> lịch sự (Would you like some tea?).',
+            '<b>any:</b> Thường dùng trong <b>câu phủ định (-)</b> và <b>câu hỏi (?)</b>.'
+          ],
+          warnings: [
+            'Chọn a hay an theo ÂM ĐỌC chứ không chỉ theo chữ cái viết (ví dụ: an hour /aʊər/, a university /juː/).',
+            'Trong lời mời lịch sự ("Would you like ___ water?"), dù là dấu hỏi vẫn dùng SOME, không dùng any!'
+          ],
+          flashcards: [
+            { front: 'a vs. an', back: 'Chọn theo ÂM ĐẦU của danh từ đếm được số ít', rule: 'an apple, an hour / a book, a uniform', speak: 'an apple, an hour, a book' },
+            { front: 'some', back: 'Câu khẳng định (+), lời mời & yêu cầu', rule: 'Would you like some orange juice?', speak: 'Would you like some orange juice?' },
+            { front: 'any', back: 'Câu phủ định (-) & câu hỏi (?)', rule: 'There isn’t any milk. / Are there any pens?', speak: 'Are there any pens on the desk?' }
+          ],
+          sortGameId: 'sg_some_any',
+          checkQuestions: [
+            { q: 'There isn’t ___ cream left in the fridge.', opts: ['a', 'an', 'some', 'any'], ans: 3, exp: 'Câu phủ định (isn’t) + danh từ không đếm được → dùng any.' },
+            { q: 'Would you like ___ bread for breakfast? (Lời mời)', opts: ['a', 'an', 'some', 'any'], ans: 2, exp: 'Lời mời / yêu cầu dùng some (và bread không đếm được nên không dùng a/an).' },
+            { q: 'We need ___ umbrella because it is raining.', opts: ['a', 'an', 'some', 'any'], ans: 1, exp: '"umbrella" đếm được số ít và bắt đầu bằng âm nguyên âm /ʌ/ → dùng an.' }
+          ]
+        },
+        {
+          id: 'en6_s6',
+          num: 6,
+          title: '6. How much / How many',
+          badge: 'Hỏi số lượng',
+          keywords: ['how much', 'how many', 'so luong', 'bao nhieu'],
+          formulas: [
+            { label: 'Không đếm được', blocks: ['How much', 'Danh từ KHÔNG đếm được', '?'], example: 'How much bread / water / cream do you need?' },
+            { label: 'Đếm được số nhiều', blocks: ['How many', 'Danh từ đếm được SỐ NHIỀU', '?'], example: 'How many books / students are there?' }
+          ],
+          rules: [
+            '<b>How much + danh từ không đếm được?:</b> Hỏi lượng của vật không đếm từng cái (water, bread, cream, sugar, time, money…).',
+            '<b>How many + danh từ đếm được số nhiều?:</b> Hỏi số lượng từng đơn vị đếm được (rooms, books, apples, students…).'
+          ],
+          warnings: [
+            'Danh từ sau "How many" BẮT BUỘC ở dạng số nhiều (thêm -s/-es hoặc số nhiều bất quy tắc như children, people).',
+            'Danh từ sau "How much" KHÔNG thêm -s (sai: How much breads → đúng: How much bread).'
+          ],
+          flashcards: [
+            { front: 'How much + ___?', back: 'Danh từ KHÔNG đếm được', rule: 'How much water / bread / cream...?', speak: 'How much bread do we need?' },
+            { front: 'How many + ___?', back: 'Danh từ đếm được SỐ NHIỀU', rule: 'How many friends / books / islands...?', speak: 'How many students are in your class?' }
+          ],
+          sortGameId: 'sg_much_many',
+          checkQuestions: [
+            { q: '___ students are there in your class?', opts: ['How much', 'How many', 'How old', 'How often'], ans: 1, exp: '"students" là danh từ đếm được số nhiều → dùng How many.' },
+            { q: '___ sun cream should we bring to the beach?', opts: ['How many', 'How much', 'How long', 'How far'], ans: 1, exp: '"cream" là danh từ không đếm được → dùng How much.' },
+            { q: 'Câu hỏi nào sau đây viết ĐÚNG ngữ pháp?', opts: ['How many apple do you eat?', 'How much apples do you eat?', 'How many apples do you eat?', 'How much breads do you want?'], ans: 2, exp: 'How many + danh từ đếm được số nhiều (apples).' }
+          ]
+        },
+        {
+          id: 'en6_s7',
+          num: 7,
+          title: '7. Phạm vi từ vựng, Phát âm & Kỹ năng',
+          badge: 'Vocab · Pronunciation · Skills',
+          keywords: ['pronunciation', 'phat am', '-s/-es', 'tet', 'school', 'neighbourhood', 'travel', 'camping', 'sport', 'health', 'word form', 'gach chan'],
+          formulas: [
+            { label: '3 cách đọc đuôi -s / -es', blocks: ['/s/ (p, k, t, f, θ)', '/ɪz/ (s, z, ʃ, ʒ, tʃ, dʒ)', '/z/ (các âm còn lại)'], example: 'books /s/ · watches /ɪz/ · pens /z/' }
+          ],
+          rules: [
+            '<b>Chủ đề 1:</b> Trường học, đồ dùng học tập, nhà cửa, bạn bè, khu phố.',
+            '<b>Chủ đề 2:</b> Chỉ đường, địa điểm, du lịch, cắm trại, môi trường và không khí.',
+            '<b>Chủ đề 3:</b> Ngày Tết, sức khỏe, thể thao và hoạt động.',
+            '<b>Phát âm trọng tâm:</b> Đuôi <b>-s / -es</b> và các nguyên âm/phụ âm được gạch chân.',
+            '<b>7 Kỹ năng thi:</b> Đọc hiểu, điền từ, sửa lỗi, word form, viết câu, viết đoạn 50–60 từ và nói theo chủ đề.'
+          ],
+          warnings: [
+            'Mẹo nhớ đuôi /s/: "Thời phong kiến phương Tây" (t, p, k, f, th) — ví dụ: books, lamps, hats.',
+            'Khi viết đoạn 50–60 từ, đảm bảo đủ ý theo gợi ý, dùng đúng thì hiện tại đơn / should / comparative và soát lỗi chính tả.'
+          ],
+          vocabGroups: [
+            { title: '🏫 Trường học · Nhà cửa · Khu phố', words: ['compass', 'calculator', 'textbook', 'wardrobe', 'neighbourhood', 'square', 'cathedral'] },
+            { title: '⛺ Du lịch · Cắm trại · Môi trường', words: ['waterfall', 'backpack', 'sleeping bag', 'sun cream', 'natural wonder', 'fresh air', 'turn left'] },
+            { title: '🧧 Ngày Tết · Sức khỏe · Thể thao', words: ['lucky money', 'peach blossom', 'decorate', 'fireworks', 'badminton', 'healthy', 'celebrate'] },
+            { title: '🔊 Luyện nghe đuôi -s / -es', words: ['books', 'lamps', 'pens', 'tables', 'watches', 'classes', 'boxes'] }
+          ],
+          flashcards: [
+            { front: 'books / lamps / hats', back: 'Đuôi -s đọc là /s/', rule: 'Sau các âm vô thanh /p, k, t, f, θ/', speak: 'books, lamps, hats' },
+            { front: 'watches / classes / boxes', back: 'Đuôi -es đọc là /ɪz/', rule: 'Sau /s, z, ʃ, ʒ, tʃ, dʒ/', speak: 'watches, classes, boxes' },
+            { front: 'pens / rulers / bags', back: 'Đuôi -s đọc là /z/', rule: 'Sau nguyên âm và phụ âm hữu thanh còn lại', speak: 'pens, rulers, bags' },
+            { front: 'lucky money / fireworks', back: 'Chủ đề Ngày Tết (Tet Holiday)', rule: 'Tiền lì xì / Pháo hoa', speak: 'lucky money, fireworks' },
+            { front: 'backpack / sleeping bag / sun cream', back: 'Chủ đề Cắm trại & Du lịch', rule: 'Ba lô / Túi ngủ / Kem chống nắng', speak: 'backpack, sleeping bag, sun cream' }
+          ],
+          sortGameId: 'sg_pron_s',
+          checkQuestions: [
+            { q: 'Từ nào có đuôi -s/-es phát âm là /ɪz/?', opts: ['books', 'pens', 'watches', 'lamps'], ans: 2, exp: 'watches kết thúc bằng âm /tʃ/ nên đuôi -es đọc là /ɪz/.' },
+            { q: 'Từ nào có đuôi -s phát âm là /s/?', opts: ['pens', 'tables', 'books', 'bags'], ans: 2, exp: 'books kết thúc bằng âm vô thanh /k/ nên đuôi -s đọc là /s/.' },
+            { q: 'Độ dài chuẩn yêu cầu cho bài viết đoạn văn trong đề cương Tiếng Anh 6 là:', opts: ['20–30 từ', '50–60 từ', '120–150 từ', '200 từ'], ans: 1, exp: 'Kỹ năng viết đoạn văn theo đề cương yêu cầu khoảng 50–60 từ.' }
+          ]
+        }
+      ],
+      sortGames: [
+        {
+          id: 'sg_count',
+          title: 'Đếm được vs. Không đếm được',
+          leftLabel: 'Đếm được',
+          leftIcon: '🍎',
+          rightLabel: 'Không đếm được',
+          rightIcon: '🍞',
+          items: [
+            { text: 'bread', side: 'R' },
+            { text: 'apple', side: 'L' },
+            { text: 'cream', side: 'R' },
+            { text: 'book', side: 'L' },
+            { text: 'nature', side: 'R' },
+            { text: 'weather', side: 'R' },
+            { text: 'backpack', side: 'L' },
+            { text: 'island', side: 'L' },
+            { text: 'water', side: 'R' },
+            { text: 'student', side: 'L' },
+            { text: 'sugar', side: 'R' },
+            { text: 'pen', side: 'L' }
+          ]
+        },
+        {
+          id: 'sg_comp',
+          title: 'So sánh hơn: Dùng -er vs. Dùng more',
+          leftLabel: 'Thêm -er / -r',
+          leftIcon: '⚡',
+          rightLabel: 'Dùng more + adj',
+          rightIcon: '✨',
+          items: [
+            { text: 'big', side: 'L' },
+            { text: 'expensive', side: 'R' },
+            { text: 'happy', side: 'L' },
+            { text: 'beautiful', side: 'R' },
+            { text: 'quiet', side: 'L' },
+            { text: 'exciting', side: 'R' },
+            { text: 'narrow', side: 'L' },
+            { text: 'modern', side: 'R' },
+            { text: 'simple', side: 'L' },
+            { text: 'delicious', side: 'R' },
+            { text: 'clever', side: 'L' },
+            { text: 'peaceful', side: 'R' }
+          ]
+        },
+        {
+          id: 'sg_should_must',
+          title: 'Lời khuyên (Should) vs. Bắt buộc/Cấm (Must)',
+          leftLabel: 'Should / Shouldn’t',
+          leftIcon: '💡',
+          rightLabel: 'Must / Mustn’t',
+          rightIcon: '🚨',
+          items: [
+            { text: 'Nên ăn nhiều rau', side: 'L' },
+            { text: 'Cấm xả rác trong công viên', side: 'R' },
+            { text: 'Nên chúc Tết ông bà', side: 'L' },
+            { text: 'Bắt buộc đội mũ bảo hiểm', side: 'R' },
+            { text: 'Không nên ăn quá nhiều kẹo', side: 'L' },
+            { text: 'Không được dẫm lên cỏ', side: 'R' },
+            { text: 'Nên ngủ sớm trước khi thi', side: 'L' },
+            { text: 'Phải đi học đúng giờ', side: 'R' }
+          ]
+        },
+        {
+          id: 'sg_some_any',
+          title: 'Chọn nhanh: Some vs. Any',
+          leftLabel: 'Dùng SOME',
+          leftIcon: '✅',
+          rightLabel: 'Dùng ANY',
+          rightIcon: '❓',
+          items: [
+            { text: 'I have ___ books. (+)', side: 'L' },
+            { text: 'There isn’t ___ milk. (-)', side: 'R' },
+            { text: 'Would you like ___ tea?', side: 'L' },
+            { text: 'Are there ___ pens? (?)', side: 'R' },
+            { text: 'She buys ___ bread. (+)', side: 'L' },
+            { text: 'He doesn’t have ___ money. (-)', side: 'R' },
+            { text: 'Can I have ___ water? (yêu cầu)', side: 'L' },
+            { text: 'Is there ___ cream? (?)', side: 'R' }
+          ]
+        },
+        {
+          id: 'sg_much_many',
+          title: 'Hỏi số lượng: How many vs. How much',
+          leftLabel: 'How many',
+          leftIcon: '🔢',
+          rightLabel: 'How much',
+          rightIcon: '🥛',
+          items: [
+            { text: '___ books?', side: 'L' },
+            { text: '___ bread?', side: 'R' },
+            { text: '___ students?', side: 'L' },
+            { text: '___ sun cream?', side: 'R' },
+            { text: '___ islands?', side: 'L' },
+            { text: '___ water?', side: 'R' },
+            { text: '___ friends?', side: 'L' },
+            { text: '___ milk?', side: 'R' }
+          ]
+        },
+        {
+          id: 'sg_pron_s',
+          title: 'Phát âm đuôi -s: /s/ vs. /z/ hoặc /ɪz/',
+          leftLabel: 'Đọc là /s/',
+          leftIcon: '🗣️',
+          rightLabel: 'Đọc là /z/ hoặc /ɪz/',
+          rightIcon: '🔔',
+          items: [
+            { text: 'books', side: 'L' },
+            { text: 'pens', side: 'R' },
+            { text: 'lamps', side: 'L' },
+            { text: 'watches', side: 'R' },
+            { text: 'hats', side: 'L' },
+            { text: 'classes', side: 'R' },
+            { text: 'roofs', side: 'L' },
+            { text: 'tables', side: 'R' }
+          ]
+        }
+      ]
+    };
+  }
+
+  // =========================================================================
+  // 2. QUẢN LÝ KHO LÝ THUYẾT (LOCALSTORAGE + ĐỒNG BỘ EXAM-BANK.JSON)
+  // =========================================================================
+  function getTheoryPacks() {
+    const saved = readJSON(STORAGE_KEY, null);
+    if (Array.isArray(saved) && saved.length) return saved;
+    if (Array.isArray(saved) && saved.length === 0) return [];
+    // Khởi tạo lần đầu kèm sẵn gói Bí kíp Tiếng Anh 6 để giáo viên & học sinh trải nghiệm ngay
+    const init = [createBuiltinEnglish6Pack()];
+    writeJSON(STORAGE_KEY, init);
+    return init;
+  }
+
+  function saveTheoryPacks(list) {
+    writeJSON(STORAGE_KEY, Array.isArray(list) ? list : []);
+    try { renderTeacherTheoryBox(); } catch (_) {}
+    try { if (typeof window.v63RefreshHub === 'function') window.v63RefreshHub(); } catch (_) {}
+  }
+
+  window.v66GetPublishableTheories = function () {
+    return getTheoryPacks();
+  };
+
+  window.v66SyncTheoriesFromPack = function (pack) {
+    if (!pack || typeof pack !== 'object') return;
+    let incoming = Array.isArray(pack.theories) ? pack.theories : null;
+    if ((!incoming || !incoming.length) && Array.isArray(pack.exams)) {
+      const carrier = pack.exams.find(e => e && Array.isArray(e._attachedTheories) && e._attachedTheories.length);
+      if (carrier) incoming = carrier._attachedTheories;
+    }
+    if (incoming && incoming.length) {
+      saveTheoryPacks(incoming);
+    }
+  };
+
+  function inferSubjectFromName(name) {
+    const n = normText(name);
+    if (/anh|english/.test(n)) return 'Tiếng Anh';
+    if (/khoa hoc|khtn|vat li|hoa hoc|sinh hoc/.test(n)) return 'KHTN';
+    if (/lich su|su /.test(n)) return 'Lịch Sử';
+    if (/dia li|dia ly|dia /.test(n)) return 'Địa Lí';
+    if (/cong nghe/.test(n)) return 'Công Nghệ';
+    if (/toan/.test(n)) return 'Toán';
+    if (/van|tieng viet/.test(n)) return 'Ngữ Văn';
+    if (/gdcd|cong dan/.test(n)) return 'GDCD';
+    if (/tin hoc/.test(n)) return 'Tin Học';
+    return 'Tổng hợp';
+  }
+
+  window.v66FindTheoryPackForSubject = function (examName, examSubject) {
+    const packs = getTheoryPacks();
+    if (!packs.length) return null;
+    const subA = normText(examSubject || inferSubjectFromName(examName));
+    const nameA = normText(examName);
+    return packs.find(p => {
+      const subP = normText(p.subject || inferSubjectFromName(p.name));
+      return (subA && subP && (subA.includes(subP) || subP.includes(subA)))
+        || (nameA && subP && nameA.includes(subP));
+    }) || null;
+  };
+
+  function getMasteryMap() {
+    return readJSON(MASTERY_PREFIX + getUserKey(), {});
+  }
+  function markSectionMastered(packId, secId) {
+    const m = getMasteryMap();
+    const key = packId + '::' + secId;
+    const firstTime = !m[key];
+    m[key] = Date.now();
+    writeJSON(MASTERY_PREFIX + getUserKey(), m);
+    return firstTime;
+  }
+  function countMasteredInPack(pack) {
+    if (!pack || !Array.isArray(pack.sections)) return 0;
+    const m = getMasteryMap();
+    return pack.sections.filter(s => !!m[pack.id + '::' + s.id]).length;
+  }
+
+  window.v66GetHubSubLabel = function () {
+    const packs = getTheoryPacks();
+    if (!packs.length) return 'Chưa có bí kíp';
+    const totalSec = packs.reduce((s, p) => s + (p.sections ? p.sections.length : 0), 0);
+    const doneSec = packs.reduce((s, p) => s + countMasteredInPack(p), 0);
+    return `${packs.length} môn · Thuộc ${doneSec}/${totalSec}`;
+  };
+
+  window.v66FindRescueSection = function (q, subjectHint) {
+    if (!q) return null;
+    const pack = window.v66FindTheoryPackForSubject(subjectHint || '', subjectHint || '');
+    if (!pack || !Array.isArray(pack.sections) || !pack.sections.length) return null;
+    const raw = normText(
+      String(q.text || '') + ' ' +
+      (Array.isArray(q.options) ? q.options.join(' ') : '') + ' ' +
+      String(q.explanation || '') + ' ' +
+      String(q.part || '')
+    );
+    let bestIdx = -1, bestScore = 0;
+    pack.sections.forEach((sec, idx) => {
+      let sc = 0;
+      const kws = Array.isArray(sec.keywords) ? sec.keywords : [];
+      kws.forEach(kw => {
+        const nk = normText(kw);
+        if (nk.length >= 2 && raw.includes(nk)) sc += (nk.length >= 5 ? 3 : 2);
+      });
+      if (sc > bestScore) { bestScore = sc; bestIdx = idx; }
+    });
+    if (bestIdx < 0) return null;
+    const sec = pack.sections[bestIdx];
+    const shortTitle = String(sec.title || '').replace(/^\d+\.\s*/, '').slice(0, 32);
+    return { packId: pack.id, secIdx: bestIdx, shortTitle };
+  };
+
+  // =========================================================================
+  // 3. BỘ ĐỌC FILE LÝ THUYẾT .DOCX ĐA MÔN (TÁCH RÕ MỤC, CÔNG THỨC, FLASHCARD, GAME)
+  // =========================================================================
+  function parseFormulasFromLine(line) {
+    // Nhận dạng dòng có cấu trúc công thức S + ... + ... hoặc P = ... hoặc How much + ...
+    const clean = String(line || '').trim();
+    const mLabeled = clean.match(/^([^:]{2,42}):\s*(.+)$/);
+    const label = mLabeled ? mLabeled[1].trim() : 'Công thức';
+    const expr = mLabeled ? mLabeled[2].trim() : clean;
+
+    const looksFormula = (
+      /\b(?:S|V|adj|N|Should|Must|How much|How many|P|D|m|V|t|s|v)\b/.test(expr) &&
+      (/[+=×÷]/.test(expr)) &&
+      expr.length <= 130 &&
+      !/→|->/.test(expr)
+    );
+    if (!looksFormula) return null;
+    // Tách theo dấu + hoặc =
+    const parts = expr.split(/\s*(?:\+|=)\s*/).map(x => x.replace(/\.$/, '').trim()).filter(Boolean);
+    if (parts.length < 2 || parts.length > 6) return null;
+    return { label, blocks: parts, example: '' };
+  }
+
+  function extractArrowFlashcards(line) {
+    const cards = [];
+    const mRule = line.match(/^([^:]{3,65}):\s*(.+)$/);
+    const rule = mRule ? mRule[1].trim() : 'Quy tắc biến đổi';
+    const body = mRule ? mRule[2].trim() : line;
+    const pairs = body.match(/([^;:,()]{1,36}?)\s*(?:→|->)\s*([^;.,()]{1,42})/g) || [];
+    pairs.forEach(p => {
+      const m = p.match(/^(.+?)\s*(?:→|->)\s*(.+)$/);
+      if (!m) return;
+      const front = m[1].replace(/^[\s•\-–]+/, '').trim();
+      const back = m[2].replace(/[.;,\s]+$/, '').trim();
+      if (front && back && front.length <= 40 && back.length <= 50) {
+        cards.push({ front, back, rule, speak: `${front}, ${back}` });
+      }
+    });
+    return cards;
+  }
+
+  function buildGenericTheoryPackFromBlocks(fileName, chosenSubject, blocks) {
+    const cleanTitle = (blocks[0] && blocks[0].type === 'p' && blocks[0].text.length <= 90 && !/^\d+\./.test(blocks[0].text))
+      ? blocks[0].text : fileName.replace(/\.docx$/i, '');
+    const subject = (chosenSubject && chosenSubject !== 'AUTO') ? chosenSubject : inferSubjectFromName(fileName + ' ' + cleanTitle);
+    const isEnglish = normText(subject).includes('anh') || normText(cleanTitle).includes('tieng anh') || normText(cleanTitle).includes('english');
+
+    // Nếu đúng là file Lý thuyết Tiếng Anh 6 có 7 mục chuẩn -> kết hợp nâng cao từ dữ liệu mẫu
+    const fullTextNorm = normText(blocks.map(b => b.text || '').join(' '));
+    if (isEnglish && fullTextNorm.includes('comparative adjectives') && fullTextNorm.includes('should') && fullTextNorm.includes('how much')) {
+      const built = createBuiltinEnglish6Pack();
+      built.id = 'theory_' + Date.now();
+      built.name = cleanTitle || built.name;
+      built.isBuiltIn = false;
+      built.updatedAt = new Date().toISOString();
+      return built;
+    }
+
+    let subtitle = 'Tài liệu ôn luyện lý thuyết tách riêng khỏi kho đề thi';
+    let sourceNote = '';
+    const sections = [];
+    let cur = null;
+
+    const pushCur = () => {
+      if (cur && (cur.rules.length || cur.formulas.length || cur.tables.length || cur.flashcards.length)) {
+        sections.push(cur);
+      }
+      cur = null;
+    };
+
+    const startIdx = (blocks[0] && blocks[0].text === cleanTitle) ? 1 : 0;
+    for (let i = startIdx; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (b.type === 'tbl') {
+        if (!cur) cur = { id: 'sec_1', num: 1, title: '1. Kiến thức trọng tâm', badge: subject, keywords: [], formulas: [], rules: [], warnings: [], flashcards: [], tables: [], checkQuestions: [] };
+        cur.tables.push(b.html);
+        continue;
+      }
+      const t = String(b.text || '').trim();
+      if (!t) continue;
+      if (/^tài liệu riêng/i.test(t)) { subtitle = t; continue; }
+      if (/^nguồn\s*:/i.test(t)) { sourceNote = t; continue; }
+
+      const mHead = t.match(/^(?:(?:PHẦN|CHỦ ĐỀ|BÀI|MỤC)\s*)?(\d+|[IVX]+)\s*[\.\)]\s*(.+)$/i);
+      if (mHead && t.length <= 120 && !/[;].*[→->]/.test(t)) {
+        pushCur();
+        const num = sections.length + 1;
+        const parts = mHead[2].split(/\s*[–—-]\s*/);
+        cur = {
+          id: 'sec_' + num,
+          num,
+          title: `${num}. ${mHead[2].trim()}`,
+          badge: parts.length > 1 ? parts[0].trim().slice(0, 28) : subject,
+          keywords: normText(mHead[2]).split(/[^a-z0-9]+/).filter(w => w.length >= 3).slice(0, 8),
+          formulas: [], rules: [], warnings: [], flashcards: [], tables: [], checkQuestions: []
+        };
+        continue;
+      }
+
+      if (!cur) {
+        cur = { id: 'sec_1', num: 1, title: '1. Kiến thức trọng tâm', badge: subject, keywords: [], formulas: [], rules: [], warnings: [], flashcards: [], tables: [], checkQuestions: [] };
+      }
+
+      // 1. Tách flashcard mũi tên -> / →
+      const arrowCards = extractArrowFlashcards(t);
+      if (arrowCards.length) cur.flashcards.push(...arrowCards);
+
+      // 2. Tách công thức
+      const fm = parseFormulasFromLine(t);
+      if (fm) cur.formulas.push(fm);
+
+      // 3. Phát hiện cảnh báo lỗi hay sai
+      if (/không dùng|không thêm|không chia|không đếm|không được phép|lưu ý|tránh nhầm|chú ý|cẩn thận|bất quy tắc/i.test(t)) {
+        cur.warnings.push(t);
+      }
+
+      // 4. Lưu rule (in đậm phần trước dấu :)
+      const mColon = t.match(/^([^:]{2,50}):\s*(.+)$/);
+      if (mColon) {
+        cur.rules.push(`<b>${esc(mColon[1].trim())}:</b> ${esc(mColon[2].trim())}`);
+        if (!arrowCards.length && mColon[1].trim().length <= 36 && mColon[2].trim().length <= 120) {
+          cur.flashcards.push({ front: mColon[1].trim(), back: mColon[2].trim(), rule: cur.title, speak: mColon[1].trim() });
+        }
+      } else {
+        cur.rules.push(esc(t));
+      }
+    }
+    pushCur();
+
+    // Tự sinh câu hỏi kiểm tra nhanh 3 câu + Mini-game phân loại cho từng mục từ nội dung vừa đọc
+    const allCards = sections.flatMap(s => s.flashcards.map(c => ({ ...c, secTitle: s.title })));
+    sections.forEach((sec, sIdx) => {
+      const pool = sec.flashcards.length >= 2 ? sec.flashcards : allCards;
+      for (let k = 0; k < Math.min(3, pool.length); k++) {
+        const target = pool[k];
+        const distractors = allCards
+          .filter(c => c.back !== target.back)
+          .map(c => c.back)
+          .filter((v, idx, a) => a.indexOf(v) === idx)
+          .sort(() => Math.random() - 0.5)
+          .slice(0, 3);
+        while (distractors.length < 3) distractors.push(`Phương án nhiễu ${distractors.length + 1}`);
+        const opts = [target.back, ...distractors].sort(() => Math.random() - 0.5);
+        sec.checkQuestions.push({
+          q: `Theo mục "${sec.title}", nội dung tương ứng với "${target.front}" là gì?`,
+          opts,
+          ans: opts.indexOf(target.back),
+          exp: `${target.front} → ${target.back} (${target.rule || sec.title}).`
+        });
+      }
+      if (sec.checkQuestions.length === 0 && sec.rules.length) {
+        const rPlain = sec.rules[0].replace(/<[^>]+>/g, '');
+        sec.checkQuestions.push({
+          q: `Nhận định sau thuộc mục "${sec.title}" là Đúng hay Sai?\n"${rPlain.slice(0, 110)}"`,
+          opts: ['Đúng theo bí kíp lý thuyết', 'Sai hoàn toàn'],
+          ans: 0,
+          exp: rPlain
+        });
+      }
+      sec.sortGameId = 'sg_auto_0';
+    });
+
+    // Tạo mini-game phân loại tự động từ 2 mục đầu có flashcard (hoặc Đúng/Sai kiến thức)
+    const sortGames = [];
+    const secsWithCards = sections.filter(s => s.flashcards.length >= 2);
+    if (secsWithCards.length >= 2) {
+      const sA = secsWithCards[0], sB = secsWithCards[1];
+      const items = [
+        ...sA.flashcards.slice(0, 5).map(c => ({ text: c.front, side: 'L' })),
+        ...sB.flashcards.slice(0, 5).map(c => ({ text: c.front, side: 'R' }))
+      ];
+      sortGames.push({
+        id: 'sg_auto_0',
+        title: `Phân loại nhanh: ${sA.title.replace(/^\d+\.\s*/, '').slice(0, 22)} vs. ${sB.title.replace(/^\d+\.\s*/, '').slice(0, 22)}`,
+        leftLabel: sA.title.replace(/^\d+\.\s*/, '').slice(0, 20),
+        leftIcon: '📘',
+        rightLabel: sB.title.replace(/^\d+\.\s*/, '').slice(0, 20),
+        rightIcon: '📙',
+        items
+      });
+    } else if (allCards.length >= 3) {
+      sortGames.push({
+        id: 'sg_auto_0',
+        title: `Kiểm tra nhanh kiến thức ${subject}`,
+        leftLabel: 'Đúng bí kíp ✅',
+        leftIcon: '✅',
+        rightLabel: 'Ghép sai ❌',
+        rightIcon: '❌',
+        items: allCards.slice(0, 8).map((c, idx) => {
+          if (idx % 2 === 0) return { text: `${c.front} → ${c.back}`, side: 'L' };
+          const wrong = allCards[(idx + 1) % allCards.length];
+          return { text: `${c.front} → ${wrong.back}`, side: 'R' };
+        })
+      });
+    }
+
+    return {
+      id: 'theory_' + Date.now(),
+      name: cleanTitle,
+      subject,
+      grade: 'Lớp 6',
+      isEnglish,
+      isBuiltIn: false,
+      subtitle,
+      sourceNote,
+      updatedAt: new Date().toISOString(),
+      sections,
+      sortGames
+    };
+  }
+
+  async function parseTheoryDocxFile(file, chosenSubject) {
+    if (typeof JSZip === 'undefined') throw new Error('Thiếu thư viện JSZip để đọc file .docx');
+    const buf = await file.arrayBuffer();
+    const zip = await JSZip.loadAsync(buf);
+    const docEntry = zip.file('word/document.xml');
+    if (!docEntry) throw new Error('File Word không hợp lệ (không tìm thấy word/document.xml).');
+    const xmlStr = await docEntry.async('string');
+    const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+    const body = doc.getElementsByTagNameNS('*', 'body')[0] || doc.documentElement;
+    const blocks = [];
+
+    const readTextOf = node => {
+      const ts = node.getElementsByTagNameNS('*', 't');
+      let out = '';
+      for (let i = 0; i < ts.length; i++) out += (ts[i].textContent || '');
+      return out.replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim();
+    };
+
+    for (let i = 0; i < body.childNodes.length; i++) {
+      const ch = body.childNodes[i];
+      if (!ch || ch.nodeType !== 1) continue;
+      const local = ch.localName || ch.nodeName.split(':').pop();
+      if (local === 'p') {
+        const text = readTextOf(ch);
+        if (text) blocks.push({ type: 'p', text });
+      } else if (local === 'tbl') {
+        const rows = ch.getElementsByTagNameNS('*', 'tr');
+        let thtml = '<div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse border border-sky-200 rounded-xl overflow-hidden">';
+        for (let r = 0; r < rows.length; r++) {
+          thtml += '<tr>';
+          const cells = rows[r].getElementsByTagNameNS('*', 'tc');
+          for (let c = 0; c < cells.length; c++) {
+            const cellTag = r === 0 ? 'th' : 'td';
+            const cls = r === 0 ? 'bg-sky-100 text-sky-900 font-black p-2 border border-sky-200 text-left' : 'bg-white text-slate-700 font-semibold p-2 border border-sky-200';
+            thtml += `<${cellTag} class="${cls}">${esc(readTextOf(cells[c]))}</${cellTag}>`;
+          }
+          thtml += '</tr>';
+        }
+        thtml += '</table></div>';
+        blocks.push({ type: 'tbl', html: thtml, text: '' });
+      }
+    }
+    if (!blocks.length) throw new Error('File Word không có nội dung văn bản.');
+    return buildGenericTheoryPackFromBlocks(file.name, chosenSubject, blocks);
+  }
+
+  // =========================================================================
+  // 4. KHUNG NẠP & QUẢN LÝ LÝ THUYẾT DÀNH RIÊNG CHO GIÁO VIÊN
+  // =========================================================================
+  function renderTeacherTheoryBox() {
+    const lib = document.getElementById('v30Library');
+    if (!lib) return;
+    let box = document.getElementById('v66TeacherTheoryBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'v66TeacherTheoryBox';
+      const anchor = document.getElementById('v361TeacherPanel') || lib.lastElementChild;
+      if (anchor && anchor.parentNode === lib) anchor.insertAdjacentElement('beforebegin', box);
+      else lib.appendChild(box);
+    }
+
+    const packs = getTheoryPacks();
+    const listHtml = packs.length ? packs.map(p => {
+      const secCnt = (p.sections || []).length;
+      const fcCnt = (p.sections || []).reduce((s, x) => s + ((x.flashcards || []).length), 0);
+      return `
+        <div class="v66-t-item">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-black text-slate-800 text-xs truncate" title="${esc(p.name)}">📖 ${esc(p.name)}</div>
+              <div class="text-[11px] font-bold text-teal-700 mt-0.5">${esc(p.subject || 'Tổng hợp')} · ${secCnt} thẻ lý thuyết · ${fcCnt} Flashcard</div>
+            </div>
+            ${p.isBuiltIn ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black shrink-0">Mẫu sẵn</span>' : ''}
+          </div>
+          <div class="flex items-center gap-1.5 pt-1">
+            <button type="button" onclick="window.v66OpenTheoryHub('${esc(p.id)}')" class="flex-1 py-1.5 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black">👁️ Xem thử như HS</button>
+            <button type="button" onclick="window.v66DeleteTheoryPack('${esc(p.id)}')" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-black">🗑️ Xóa</button>
+          </div>
+        </div>`;
+    }).join('') : `<div class="text-xs font-bold text-slate-500 py-2">Chưa có gói Bí kíp Lý thuyết nào. Hãy bấm nút nạp file .docx bên trên!</div>`;
+
+    box.innerHTML = `
+      <div class="v66-t-head">
+        <div>
+          <div class="v66-t-title">📖 KHO BÍ KÍP LÝ THUYẾT (Tách riêng — không trộn vào câu hỏi thi)</div>
+          <div class="text-[11px] font-semibold text-slate-600 mt-0.5">Nạp file Lý thuyết (.docx) theo môn → phần mềm tự tách Thẻ công thức màu, Flashcard lật 3D & Game phân loại, tự đóng gói chung khi bấm <b>🚀 Đẩy tự động lên GitHub</b>.</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="v66SubjectSelect" class="text-xs font-bold px-2.5 py-2 rounded-xl border border-teal-300 bg-white text-slate-700">
+            <option value="AUTO">Tự nhận môn</option>
+            <option value="Tiếng Anh">Tiếng Anh</option>
+            <option value="KHTN">KHTN</option>
+            <option value="Lịch Sử">Lịch Sử</option>
+            <option value="Địa Lí">Địa Lí</option>
+            <option value="Công Nghệ">Công Nghệ</option>
+            <option value="Toán">Toán</option>
+            <option value="Ngữ Văn">Ngữ Văn</option>
+          </select>
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
+            <span>📤 Nạp file Lý thuyết (.docx)</span>
+            <input id="v66TheoryFileInput" type="file" accept=".docx" class="hidden" onchange="window.v66HandleTheoryUpload(this)">
+          </label>
+        </div>
+      </div>
+      <div class="v66-t-list">${listHtml}</div>
+    `;
+  }
+
+  window.v66HandleTheoryUpload = async function (input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const sel = document.getElementById('v66SubjectSelect');
+    const chosenSub = sel ? sel.value : 'AUTO';
+    try {
+      const pack = await parseTheoryDocxFile(file, chosenSub);
+      const list = getTheoryPacks().filter(p => normText(p.subject) !== normText(pack.subject) || normText(p.name) !== normText(pack.name));
+      list.unshift(pack);
+      saveTheoryPacks(list);
+      if (typeof showToast === 'function') {
+        showToast(`✅ Đã nạp Bí kíp "${pack.name}" (${pack.sections.length} mục lý thuyết, tách riêng khỏi kho đề thi)!`, 'success');
+      }
+      window.v66OpenTheoryHub(pack.id, 0);
+    } catch (e) {
+      console.error('V66 Theory Upload Error:', e);
+      if (typeof showToast === 'function') showToast('⚠️ Không đọc được file lý thuyết: ' + (e.message || e), 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+
+  window.v66DeleteTheoryPack = function (id) {
+    if (!confirm('Xóa gói Bí kíp Lý thuyết này khỏi máy?')) return;
+    const list = getTheoryPacks().filter(p => p.id !== id);
+    saveTheoryPacks(list);
+    if (typeof showToast === 'function') showToast('Đã xóa gói Bí kíp Lý thuyết.', 'info');
+  };
+
+  // =========================================================================
+  // 5. TRẠNG THÁI & GIAO DIỆN MÀN HÌNH "📖 BÍ KÍP LÝ THUYẾT" CHO HỌC SINH
+  // =========================================================================
+  let ui = {
+    open: false,
+    packId: '',
+    tab: 'cards', // 'cards' | 'flash' | 'game'
+    secIdx: 0,
+    previewCardIdx: 0,
+    previewFlipped: false,
+    // Flashcard deck state
+    fcFilter: 'all',
+    fcIdx: 0,
+    fcFlipped: false,
+    fcKnown: {},
+    // Mini right-panel sorting widget state
+    miniGameId: '',
+    miniIdx: 0,
+    miniCombo: 0,
+    miniFeedback: '', // '', 'ok', 'err'
+    // Full 30s Game state
+    gameId: '',
+    gameRunning: false,
+    gameFinished: false,
+    gameTime: 30,
+    gameScore: 0,
+    gameCombo: 0,
+    gameMaxCombo: 0,
+    gameTotalAns: 0,
+    gameQueue: [],
+    gameTimer: null,
+    gameFeedback: '',
+    // Check-in 3 questions drawer state
+    chkOpen: false,
+    chkIdx: 0,
+    chkScore: 0,
+    chkPicked: -1,
+    chkDone: false
+  };
+
+  function getActivePack() {
+    const packs = getTheoryPacks();
+    if (!packs.length) return null;
+    return packs.find(p => p.id === ui.packId) || packs[0];
+  }
+
+  function speakTheoryText(text, isSlow, forceEn) {
+    const clean = String(text || '').replace(/→/g, ', ').replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    if (typeof window.v45UnlockMobileAudio === 'function') window.v45UnlockMobileAudio(true);
+    if (typeof window.v64SpeakDirect === 'function') {
+      window.v64SpeakDirect(clean, { lang: forceEn ? 'en' : 'vi', speedMode: isSlow ? 'slow' : 'normal' });
+    } else if (window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = forceEn ? 'en-US' : 'vi-VN';
+        u.rate = isSlow ? 0.78 : 1.05;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+  }
+  window.v66Speak = speakTheoryText;
+
+  function playSfx(ok) {
+    if (ok && typeof window.v64PlayCorrectSfx === 'function') window.v64PlayCorrectSfx(Math.max(1, ui.miniCombo || ui.gameCombo || 1));
+    else if (!ok && typeof window.v64PlayWrongSfx === 'function') window.v64PlayWrongSfx();
+  }
+
+  function ensureTheoryModal() {
+    let m = document.getElementById('v66TheoryModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'v66TheoryModal';
+      document.body.appendChild(m);
+    }
+    return m;
+  }
+
+  function stopFullGameTimer() {
+    if (ui.gameTimer) { clearInterval(ui.gameTimer); ui.gameTimer = null; }
+  }
+
+  function getMiniGameForSection(pack, sec) {
+    const games = (pack && Array.isArray(pack.sortGames)) ? pack.sortGames : [];
+    if (!games.length) return null;
+    return games.find(g => g.id === (sec && sec.sortGameId)) || games[0];
+  }
+
+  function renderOwlCompact() {
+    if (typeof window.v63GetOwlSvg === 'function') {
+      return window.v63GetOwlSvg('grad');
+    }
+    return '<div style="font-size:56px;line-height:1;">🦉</div>';
+  }
+
+  function renderTheoryModal() {
+    const m = ensureTheoryModal();
+    if (!ui.open) {
+      m.classList.remove('open');
+      stopFullGameTimer();
+      return;
+    }
+    const packs = getTheoryPacks();
+    const pack = getActivePack();
+    if (!pack) {
+      m.innerHTML = `<div class="v66-shell"><div class="v66-card text-center"><div class="text-3xl mb-2">📖</div><div class="font-black text-slate-800">Chưa có gói Bí kíp Lý thuyết nào</div><button type="button" onclick="window.v66CloseTheoryHub()" class="v66-back-btn mt-4">← Quay lại Sảnh chính</button></div></div>`;
+      m.classList.add('open');
+      return;
+    }
+
+    const secs = pack.sections || [];
+    if (ui.secIdx >= secs.length) ui.secIdx = 0;
+    const sec = secs[ui.secIdx] || secs[0];
+    const doneCnt = countMasteredInPack(pack);
+    const pctDone = secs.length ? Math.round((doneCnt / secs.length) * 100) : 0;
+    const masteryMap = getMasteryMap();
+
+    const packSelectHtml = packs.length > 1
+      ? `<select onchange="window.v66SwitchPack(this.value)" class="text-xs font-black px-3 py-1.5 rounded-full border-2 border-sky-200 bg-sky-50 text-sky-900 outline-none">${packs.map(p => `<option value="${esc(p.id)}" ${p.id === pack.id ? 'selected' : ''}>${esc(p.subject || p.name)}</option>`).join('')}</select>`
+      : '';
+
+    // TAB 1: THẺ CÔNG THỨC (khớp trực tiếp giao diện mẫu 2 cột)
+    let bodyHtml = '';
+    if (ui.tab === 'cards' && sec) {
+      const stepperHtml = secs.map((s, idx) => {
+        const isDone = !!masteryMap[pack.id + '::' + s.id];
+        const shortLabel = String(s.title || '').slice(0, 26) + (String(s.title || '').length > 26 ? '…' : '');
+        return `<button type="button" onclick="window.v66PickSection(${idx})" class="v66-step-pill ${idx === ui.secIdx ? 'active' : ''} ${isDone ? 'done' : ''}">${isDone ? '✔ ' : ''}${esc(shortLabel)}</button>`;
+      }).join('');
+
+      // Brick-style formulas
+      const formulasHtml = (sec.formulas || []).map((fm, fIdx) => {
+        const bricks = (fm.blocks || []).map((b, bIdx) =>
+          `<span class="v66-brick c${bIdx % 5}">[ ${esc(b)} ]</span>`
+        ).join('<span class="v66-plus">+</span>');
+        const exSpeak = fm.example ? `onclick="window.v66Speak('${esc(fm.example).replace(/'/g, "\\'")}', false, ${pack.isEnglish ? 'true' : 'false'})"` : '';
+        return `
+          <div class="${fIdx === 0 ? '' : 'mt-2.5 pt-2.5 border-t border-slate-100'}">
+            ${fIdx === 0 ? `<div class="v66-formula-row">${bricks}</div>` : ''}
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold mt-1">
+              <span class="px-2.5 py-1 rounded-lg ${fIdx % 2 === 0 ? 'bg-sky-50 text-sky-900 border border-sky-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}"><b>${esc(fm.label)}:</b> ${esc((fm.blocks || []).join(' + '))}</span>
+              ${fm.example ? `<button type="button" ${exSpeak} class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold cursor-pointer">🔊 ${esc(fm.example)}</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+
+      // 2-column rule pills
+      const rulesHtml = (sec.rules || []).length
+        ? `<div class="v66-rule-grid">${sec.rules.map(r => `<div class="v66-rule-pill">• ${r}</div>`).join('')}</div>`
+        : '';
+
+      // Tables (if uploaded docx has tables)
+      const tablesHtml = (sec.tables || []).join('');
+
+      // Inline interactive flashcard preview + 2 audio buttons
+      const secCards = sec.flashcards || [];
+      const curPrevCard = secCards.length ? secCards[ui.previewCardIdx % secCards.length] : null;
+      const inlinePreviewHtml = curPrevCard ? `
+        <div class="v66-inline-preview">
+          <div class="v66-preview-flip" onclick="window.v66FlipPreviewCard()" title="Bấm để lật / đổi thẻ tiếp theo">
+            <span class="truncate">${ui.previewFlipped ? `<span class="text-emerald-700">${esc(curPrevCard.back)}</span>` : `${esc(curPrevCard.front)} <span class="text-sky-500">→</span> <span class="text-indigo-700">${esc(curPrevCard.back)}</span>`}</span>
+            <span class="text-xs font-extrabold text-sky-600 shrink-0">↻ ${secCards.length > 1 ? `${(ui.previewCardIdx % secCards.length) + 1}/${secCards.length}` : 'Lật'}</span>
+          </div>
+          <button type="button" onclick="window.v66Speak('${esc(curPrevCard.speak || (curPrevCard.front + ', ' + curPrevCard.back)).replace(/'/g, "\\'")}', false, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-normal">🔊 Nghe chuẩn</button>
+          <button type="button" onclick="window.v66Speak('${esc(curPrevCard.speak || (curPrevCard.front + ', ' + curPrevCard.back)).replace(/'/g, "\\'")}', true, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-slow">🐢 Nghe chậm</button>
+        </div>` : '';
+
+      // Vocab / Pronunciation clickable chips (Section 7)
+      const vocabHtml = (sec.vocabGroups || []).length ? `
+        <div class="mt-3 space-y-2.5">
+          ${sec.vocabGroups.map(vg => `
+            <div class="p-3 rounded-2xl bg-sky-50/70 border border-sky-200">
+              <div class="text-xs font-black text-sky-900 mb-2">${esc(vg.title)} <span class="text-[11px] font-bold text-slate-500">(bấm từ để nghe phát âm chuẩn)</span></div>
+              <div class="flex flex-wrap gap-1.5">
+                ${(vg.words || []).map(w => `<button type="button" onclick="window.v66Speak('${esc(w).replace(/'/g, "\\'")}', false, true)" class="v66-vocab-chip">🔊 ${esc(w)}</button>`).join('')}
+              </div>
+            </div>`).join('')}
+        </div>` : '';
+
+      // Red warning callout box
+      const warnHtml = (sec.warnings || []).length
+        ? sec.warnings.map(w => `<div class="v66-warn-box"><span>⚠️</span><div><b>Hay sai:</b> ${esc(w)}</div></div>`).join('')
+        : '';
+
+      // Right Column: Live Mini Sorting Game Widget + Check-in 3 Questions CTA
+      const miniGame = getMiniGameForSection(pack, sec);
+      let miniHtml = '';
+      if (miniGame && miniGame.items && miniGame.items.length) {
+        const curItem = miniGame.items[ui.miniIdx % miniGame.items.length];
+        miniHtml = `
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="font-black text-slate-800 text-base flex items-center gap-1.5">🎮 Phân loại tốc độ</div>
+            <span class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-black">${ui.miniCombo > 1 ? `🔥 Combo x${ui.miniCombo}` : '⚡ Chơi thử'}</span>
+          </div>
+          <div class="text-[11.5px] font-bold text-slate-500 mb-2">${esc(miniGame.title)}</div>
+          <div class="v66-owl-stage">
+            <div class="w-24 h-24 shrink-0 flex items-center justify-center">${renderOwlCompact()}</div>
+            <div class="v66-word-chip ${ui.miniFeedback}">
+              ${esc(curItem.text)}
+              ${pack.isEnglish && /^[a-zA-Z\s'-]+$/.test(curItem.text) ? `<div class="mt-1"><button type="button" onclick="window.v66Speak('${esc(curItem.text).replace(/'/g, "\\'")}', false, true)" class="text-[11px] font-extrabold text-sky-600 hover:underline">🔊 Nghe từ</button></div>` : ''}
+            </div>
+          </div>
+          <div class="v66-buckets">
+            <button type="button" onclick="window.v66MiniSortPick('L')" class="v66-bucket left">
+              <span class="b-ico">${miniGame.leftIcon || '✅'}</span>
+              <span>${esc(miniGame.leftLabel)}</span>
+            </button>
+            <button type="button" onclick="window.v66MiniSortPick('R')" class="v66-bucket right">
+              <span class="b-ico">${miniGame.rightIcon || '📦'}</span>
+              <span>${esc(miniGame.rightLabel)}</span>
+            </button>
+          </div>
+          <div class="text-center mb-3">
+            <button type="button" onclick="window.v66SetTab('game', '${esc(miniGame.id)}')" class="text-xs font-extrabold text-sky-700 hover:underline">⏱️ Mở bản đua tốc độ 30 giây đầy đủ →</button>
+          </div>`;
+      }
+
+      // Check-in 3 Questions Drawer OR Big Emerald CTA Button
+      const secMastered = !!masteryMap[pack.id + '::' + sec.id];
+      let checkinHtml = '';
+      const chkList = sec.checkQuestions || [];
+      if (ui.chkOpen && chkList.length) {
+        if (ui.chkDone) {
+          const passed = ui.chkScore === chkList.length;
+          checkinHtml = `
+            <div class="p-4 rounded-2xl border-2 ${passed ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'} text-center space-y-2">
+              <div class="text-2xl">${passed ? '🏆' : '💪'}</div>
+              <div class="font-black text-sm ${passed ? 'text-emerald-800' : 'text-amber-900'}">Kết quả: ${ui.chkScore}/${chkList.length} câu đúng!</div>
+              <div class="text-xs font-bold text-slate-600">${passed ? 'Xuất sắc! Mục này đã chuyển sang ✔ Đã thuộc (+20 XP & +5 ⭐)!' : 'Cố thêm chút nữa — đúng hết 3/3 câu để đánh dấu ✔ Đã thuộc nhé!'}</div>
+              <div class="flex gap-2 justify-center pt-1">
+                <button type="button" onclick="window.v66StartCheckin()" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-black">↻ Làm lại</button>
+                ${ui.secIdx + 1 < secs.length ? `<button type="button" onclick="window.v66PickSection(${ui.secIdx + 1})" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">Mục tiếp theo →</button>` : ''}
+              </div>
+            </div>`;
+        } else {
+          const cq = chkList[ui.chkIdx];
+          checkinHtml = `
+            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 space-y-2.5">
+              <div class="flex items-center justify-between text-xs font-black text-emerald-800">
+                <span>⚡ Thử nhanh câu ${ui.chkIdx + 1}/${chkList.length}</span>
+                <button type="button" onclick="window.v66CloseCheckin()" class="text-slate-500 hover:text-slate-800">✕ Đóng</button>
+              </div>
+              <div class="text-xs sm:text-sm font-black text-slate-800 leading-snug whitespace-pre-line">${esc(cq.q)}</div>
+              <div class="space-y-1.5">
+                ${cq.opts.map((opt, oi) => {
+                  let cls = '';
+                  if (ui.chkPicked >= 0) {
+                    if (oi === cq.ans) cls = 'is-ok';
+                    else if (oi === ui.chkPicked) cls = 'is-bad';
+                  }
+                  return `<button type="button" ${ui.chkPicked >= 0 ? 'disabled' : ''} onclick="window.v66PickCheckin(${oi})" class="v66-chk-opt ${cls}">${'ABCD'[oi]}. ${esc(opt)}</button>`;
+                }).join('')}
+              </div>
+              ${ui.chkPicked >= 0 ? `
+                <div class="text-xs font-bold p-2.5 rounded-xl ${ui.chkPicked === cq.ans ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">
+                  ${ui.chkPicked === cq.ans ? '🎉 Chuẩn xác! ' : '💡 Chú ý: '}${esc(cq.exp || '')}
+                </div>
+                <button type="button" onclick="window.v66NextCheckin()" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-black">${ui.chkIdx + 1 < chkList.length ? 'Câu tiếp theo →' : 'Chốt kết quả 🏆'}</button>` : ''}
+            </div>`;
+        }
+      } else {
+        checkinHtml = `
+          <button type="button" onclick="window.v66StartCheckin()" class="v66-checkin-cta">
+            <span>⚡ ${secMastered ? 'Ôn lại 3 câu nhanh (Đã thuộc ✔)' : `Thử nhanh ${chkList.length || 3} câu (+20 XP)`}</span>
+          </button>`;
+      }
+
+      bodyHtml = `
+        <div class="v66-stepper">${stepperHtml}</div>
+        <div class="v66-grid">
+          <div class="v66-card">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <h3 class="text-lg sm:text-xl font-black text-slate-900">${esc(sec.title)}</h3>
+              <span class="px-3 py-1 rounded-full bg-gradient-to-r from-sky-100 to-amber-100 border border-sky-200 text-sky-900 text-xs font-black">${esc(sec.badge || pack.subject)}</span>
+            </div>
+            ${formulasHtml}
+            ${rulesHtml}
+            ${tablesHtml}
+            ${inlinePreviewHtml}
+            ${vocabHtml}
+            ${warnHtml}
+            <div class="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100">
+              <button type="button" ${ui.secIdx <= 0 ? 'disabled' : ''} onclick="window.v66PickSection(${ui.secIdx - 1})" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-black">← Mục trước</button>
+              <span class="text-xs font-bold text-slate-500">Mục ${ui.secIdx + 1} / ${secs.length}</span>
+              <button type="button" ${ui.secIdx + 1 >= secs.length ? 'disabled' : ''} onclick="window.v66PickSection(${ui.secIdx + 1})" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-xs font-black">Mục tiếp →</button>
+            </div>
+          </div>
+
+          <div class="v66-card">
+            ${miniHtml}
+            ${checkinHtml}
+          </div>
+        </div>`;
+    }
+
+    // TAB 2: THẺ LẬT FLASHCARD 3D
+    if (ui.tab === 'flash') {
+      const allDeck = [];
+      secs.forEach((s, idx) => {
+        (s.flashcards || []).forEach((c, ci) => {
+          allDeck.push({ ...c, secIdx: idx, secTitle: s.title, uid: `${s.id}_${ci}` });
+        });
+      });
+      const deck = ui.fcFilter === 'all' ? allDeck : allDeck.filter(c => String(c.secIdx) === String(ui.fcFilter));
+      if (ui.fcIdx >= deck.length) ui.fcIdx = 0;
+      const card = deck[ui.fcIdx];
+      const knownCount = deck.filter(c => !!ui.fcKnown[c.uid]).length;
+
+      const filterPills = `<button type="button" onclick="window.v66FcFilter('all')" class="v66-step-pill ${ui.fcFilter === 'all' ? 'active' : ''}">Tất cả (${allDeck.length})</button>` +
+        secs.filter(s => (s.flashcards || []).length).map((s, idx) =>
+          `<button type="button" onclick="window.v66FcFilter('${idx}')" class="v66-step-pill ${String(ui.fcFilter) === String(idx) ? 'active' : ''}">${esc(s.title.slice(0, 22))} (${s.flashcards.length})</button>`
+        ).join('');
+
+      bodyHtml = `
+        <div class="v66-card">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="font-black text-slate-900 text-lg">🃏 Bộ Thẻ Lật 3D (Flashcards)</div>
+              <div class="text-xs font-bold text-slate-500">Chạm vào thẻ để lật xem đáp án · Đã thuộc phiên này: <b class="text-emerald-700">${knownCount}/${deck.length} thẻ</b></div>
+            </div>
+            <button type="button" onclick="window.v66FcShuffle()" class="px-3.5 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-xs font-black">🔀 Trộn ngẫu nhiên</button>
+          </div>
+          <div class="v66-stepper mb-2">${filterPills}</div>
+          ${card ? `
+            <div class="v66-fc-stage">
+              <div class="v66-fc-card ${ui.fcFlipped ? 'flipped' : ''}" onclick="window.v66FcFlip()">
+                <div class="v66-fc-face v66-fc-front">
+                  <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-black mb-3">${esc(card.secTitle)}</span>
+                  <div class="text-2xl sm:text-3xl font-black text-slate-900 leading-snug">${esc(card.front)}</div>
+                  <div class="text-xs font-bold text-sky-600 mt-5">👆 Chạm vào thẻ để lật xem mặt sau</div>
+                </div>
+                <div class="v66-fc-face v66-fc-back">
+                  <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black mb-3">${esc(card.rule || 'Đáp án')}</span>
+                  <div class="text-2xl sm:text-3xl font-black text-emerald-900 leading-snug">${esc(card.back)}</div>
+                  <div class="text-xs font-bold text-slate-500 mt-4">Gốc: ${esc(card.front)}</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+              <button type="button" onclick="window.v66Speak('${esc(card.speak || (card.front + ', ' + card.back)).replace(/'/g, "\\'")}', false, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-normal">🔊 Nghe chuẩn (1.0x)</button>
+              <button type="button" onclick="window.v66Speak('${esc(card.speak || (card.front + ', ' + card.back)).replace(/'/g, "\\'")}', true, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-slow">🐢 Nghe chậm (0.78x)</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4 pt-4 border-t border-slate-100">
+              <button type="button" onclick="window.v66FcMove(-1)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black">← Thẻ trước</button>
+              <button type="button" onclick="window.v66FcMarkKnown('${esc(card.uid)}')" class="px-4 py-2.5 rounded-xl ${ui.fcKnown[card.uid] ? 'bg-emerald-600 text-white' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} text-xs font-black">${ui.fcKnown[card.uid] ? '✅ Đã thuộc thẻ này' : '✔ Đánh dấu đã nhớ'}</button>
+              <span class="text-xs font-black text-slate-500 px-2">${ui.fcIdx + 1} / ${deck.length}</span>
+              <button type="button" onclick="window.v66FcMove(1)" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black">Thẻ tiếp theo →</button>
+            </div>` : `<div class="text-center py-8 text-sm font-bold text-slate-500">Chưa có thẻ Flashcard nào cho mục này.</div>`}
+        </div>`;
+    }
+
+    // TAB 3: GAME PHÂN LOẠI TỐC ĐỘ 30 GIÂY
+    if (ui.tab === 'game') {
+      const games = pack.sortGames || [];
+      const activeGame = games.find(g => g.id === ui.gameId) || games[0];
+      const gamePills = games.map(g =>
+        `<button type="button" onclick="window.v66SelectFullGame('${esc(g.id)}')" class="v66-step-pill ${activeGame && g.id === activeGame.id ? 'active' : ''}">🎮 ${esc(g.title)}</button>`
+      ).join('');
+
+      let gameStage = '';
+      if (!activeGame) {
+        gameStage = `<div class="text-center py-10 text-sm font-bold text-slate-500">Gói lý thuyết này chưa có bộ dữ liệu phân loại.</div>`;
+      } else if (ui.gameFinished) {
+        const xpEarned = Math.min(40, Math.max(10, ui.gameScore * 3));
+        gameStage = `
+          <div class="max-w-lg mx-auto text-center py-5 space-y-3">
+            <div class="w-28 h-28 mx-auto">${renderOwlCompact()}</div>
+            <div class="text-2xl font-black text-slate-900">🏁 Hết giờ! Kết quả cực đỉnh!</div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-xl font-black text-emerald-700">${ui.gameScore}</div><div class="text-[11px] font-bold text-slate-600">Câu đúng</div></div>
+              <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-xl font-black text-amber-700">x${ui.gameMaxCombo} 🔥</div><div class="text-[11px] font-bold text-slate-600">Combo cao nhất</div></div>
+              <div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200"><div class="text-xl font-black text-indigo-700">+${xpEarned} XP</div><div class="text-[11px] font-bold text-slate-600">Điểm thưởng</div></div>
+            </div>
+            <div class="pt-2 flex flex-wrap justify-center gap-2.5">
+              <button type="button" onclick="window.v66StartFullGame()" class="v66-checkin-cta" style="width:auto;padding:12px 24px;">⚡ Chơi lại phá kỷ lục!</button>
+              <button type="button" onclick="window.v66SetTab('cards')" class="px-4 py-3 rounded-2xl bg-slate-100 text-slate-700 font-black text-xs">📘 Về Thẻ công thức</button>
+            </div>
+          </div>`;
+      } else if (!ui.gameRunning) {
+        gameStage = `
+          <div class="max-w-lg mx-auto text-center py-6 space-y-4">
+            <div class="w-28 h-28 mx-auto">${renderOwlCompact()}</div>
+            <div class="text-xl font-black text-slate-900">${esc(activeGame.title)}</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-600">Trong <b>30 giây</b>, em hãy phân loại thật nhanh từng từ vào đúng chiếc rổ bên trái (<b>${esc(activeGame.leftLabel)}</b>) hoặc bên phải (<b>${esc(activeGame.rightLabel)}</b>). Hỗ trợ cả phím mũi tên <b>← / →</b> trên máy tính!</div>
+            <button type="button" onclick="window.v66StartFullGame()" class="v66-checkin-cta" style="max-width:300px;margin:0 auto;">🚀 Bắt đầu đếm ngược 30 giây!</button>
+          </div>`;
+      } else {
+        const curGItem = ui.gameQueue[0] || activeGame.items[0];
+        gameStage = `
+          <div class="max-w-xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <span class="px-3.5 py-1.5 rounded-full ${ui.gameTime <= 7 ? 'bg-rose-100 text-rose-700 animate-pulse' : 'bg-indigo-100 text-indigo-800'} font-black text-sm">⏱️ 00:${String(ui.gameTime).padStart(2, '0')}</span>
+              <span class="px-3.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-sm">✅ Đúng: ${ui.gameScore}</span>
+              <span class="px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-800 font-black text-sm">🔥 Combo x${ui.gameCombo}</span>
+            </div>
+            <div class="v66-owl-stage" style="min-height:126px;">
+              <div class="w-24 h-24 shrink-0">${renderOwlCompact()}</div>
+              <div class="v66-word-chip ${ui.gameFeedback}" style="font-size:23px;min-width:190px;">${esc(curGItem.text)}</div>
+            </div>
+            <div class="v66-buckets" style="max-width:480px;margin:14px auto 0;">
+              <button type="button" onclick="window.v66FullGamePick('L')" class="v66-bucket left" style="padding:20px 14px;font-size:15px;">
+                <span class="b-ico">${activeGame.leftIcon || '✅'}</span>
+                <span>${esc(activeGame.leftLabel)}</span>
+                <div class="text-[10px] opacity-85 mt-1">(Phím ←)</div>
+              </button>
+              <button type="button" onclick="window.v66FullGamePick('R')" class="v66-bucket right" style="padding:20px 14px;font-size:15px;">
+                <span class="b-ico">${activeGame.rightIcon || '📦'}</span>
+                <span>${esc(activeGame.rightLabel)}</span>
+                <div class="text-[10px] opacity-85 mt-1">(Phím →)</div>
+              </button>
+            </div>
+          </div>`;
+      }
+
+      bodyHtml = `
+        <div class="v66-stepper">${gamePills}</div>
+        <div class="v66-card">${gameStage}</div>`;
+    }
+
+    m.innerHTML = `
+      <div class="v66-shell">
+        <div class="v66-topbar">
+          <button type="button" onclick="window.v66CloseTheoryHub()" class="v66-back-btn">← Sảnh chính</button>
+          <div class="v66-main-title">📖 Bí kíp Lý thuyết · <span class="text-sky-700">${esc(pack.subject || pack.name)}</span> ${packSelectHtml}</div>
+          <div class="v66-top-pills">
+            <div class="v66-pill-prog">
+              <span>✔ Đã thuộc ${doneCnt}/${secs.length} mục</span>
+              <span class="v66-mini-bar"><span style="width:${pctDone}%;"></span></span>
+            </div>
+            <div class="v66-pill-xp">+20 XP 💎</div>
+          </div>
+        </div>
+
+        <div class="v66-tabs">
+          <button type="button" onclick="window.v66SetTab('cards')" class="v66-tab tab-cards ${ui.tab === 'cards' ? 'is-active' : ''}">📘 Thẻ công thức</button>
+          <button type="button" onclick="window.v66SetTab('flash')" class="v66-tab tab-flash ${ui.tab === 'flash' ? 'is-active' : ''}">🃏 Thẻ lật Flashcard</button>
+          <button type="button" onclick="window.v66SetTab('game')" class="v66-tab tab-game ${ui.tab === 'game' ? 'is-active' : ''}">🎮 Game phân loại 30s</button>
+        </div>
+
+        ${bodyHtml}
+      </div>`;
+    m.classList.add('open');
+  }
+
+  // =========================================================================
+  // 6. CÁC HÀM TƯƠNG TÁC CÔNG KHAI (WINDOW EXPORTS)
+  // =========================================================================
+  window.v66OpenTheoryHub = function (packId, secIdx) {
+    const packs = getTheoryPacks();
+    if (!packs.length) {
+      if (typeof showToast === 'function') showToast('Chưa có gói Bí kíp Lý thuyết nào. Thầy cô hãy nạp file Lý thuyết (.docx) trong Kho đề nhé!', 'info');
+      return;
+    }
+    stopFullGameTimer();
+    ui.open = true;
+    ui.packId = packId || ui.packId || packs[0].id;
+    ui.tab = 'cards';
+    ui.secIdx = typeof secIdx === 'number' ? secIdx : 0;
+    ui.previewCardIdx = 0;
+    ui.previewFlipped = false;
+    ui.chkOpen = false;
+    ui.miniFeedback = '';
+    renderTheoryModal();
+  };
+
+  window.v66CloseTheoryHub = function () {
+    stopFullGameTimer();
+    ui.open = false;
+    ui.gameRunning = false;
+    renderTheoryModal();
+  };
+
+  window.v66SwitchPack = function (packId) {
+    stopFullGameTimer();
+    ui.packId = packId;
+    ui.secIdx = 0;
+    ui.fcFilter = 'all';
+    ui.fcIdx = 0;
+    ui.fcFlipped = false;
+    ui.chkOpen = false;
+    ui.gameId = '';
+    ui.gameRunning = false;
+    ui.gameFinished = false;
+    renderTheoryModal();
+  };
+
+  window.v66SetTab = function (tab, gameId) {
+    stopFullGameTimer();
+    ui.tab = tab;
+    ui.gameRunning = false;
+    ui.gameFinished = false;
+    if (gameId) ui.gameId = gameId;
+    renderTheoryModal();
+  };
+
+  window.v66PickSection = function (idx) {
+    ui.secIdx = Math.max(0, idx);
+    ui.previewCardIdx = 0;
+    ui.previewFlipped = false;
+    ui.miniIdx = 0;
+    ui.miniFeedback = '';
+    ui.chkOpen = false;
+    renderTheoryModal();
+  };
+
+  window.v66FlipPreviewCard = function () {
+    if (!ui.previewFlipped) {
+      ui.previewFlipped = true;
+    } else {
+      ui.previewFlipped = false;
+      ui.previewCardIdx++;
+    }
+    renderTheoryModal();
+  };
+
+  // Mini right-panel sort widget
+  window.v66MiniSortPick = function (side) {
+    const pack = getActivePack();
+    const sec = pack && pack.sections && pack.sections[ui.secIdx];
+    const mg = getMiniGameForSection(pack, sec);
+    if (!mg || !mg.items || !mg.items.length) return;
+    const item = mg.items[ui.miniIdx % mg.items.length];
+    const ok = item.side === side;
+    playSfx(ok);
+    if (ok) {
+      ui.miniCombo++;
+      ui.miniFeedback = 'ok';
+      if (ui.miniCombo === 5 && window.confetti) confetti({ particleCount: 28, spread: 50, origin: { y: 0.7 } });
+    } else {
+      ui.miniCombo = 0;
+      ui.miniFeedback = 'err';
+    }
+    renderTheoryModal();
+    setTimeout(() => {
+      if (!ui.open) return;
+      ui.miniFeedback = '';
+      if (ok) ui.miniIdx++;
+      renderTheoryModal();
+    }, 340);
+  };
+
+  // Quick 3-Question Check-in
+  window.v66StartCheckin = function () {
+    ui.chkOpen = true;
+    ui.chkIdx = 0;
+    ui.chkScore = 0;
+    ui.chkPicked = -1;
+    ui.chkDone = false;
+    renderTheoryModal();
+  };
+  window.v66CloseCheckin = function () {
+    ui.chkOpen = false;
+    renderTheoryModal();
+  };
+  window.v66PickCheckin = function (optIdx) {
+    if (ui.chkPicked >= 0) return;
+    const pack = getActivePack();
+    const sec = pack && pack.sections && pack.sections[ui.secIdx];
+    const cq = sec && sec.checkQuestions && sec.checkQuestions[ui.chkIdx];
+    if (!cq) return;
+    ui.chkPicked = optIdx;
+    const ok = optIdx === cq.ans;
+    if (ok) ui.chkScore++;
+    playSfx(ok);
+    renderTheoryModal();
+  };
+  window.v66NextCheckin = function () {
+    const pack = getActivePack();
+    const sec = pack && pack.sections && pack.sections[ui.secIdx];
+    const list = (sec && sec.checkQuestions) || [];
+    if (ui.chkIdx + 1 < list.length) {
+      ui.chkIdx++;
+      ui.chkPicked = -1;
+      renderTheoryModal();
+      return;
+    }
+    ui.chkDone = true;
+    if (ui.chkScore === list.length && list.length > 0) {
+      const firstTime = markSectionMastered(pack.id, sec.id);
+      if (window.confetti) confetti({ particleCount: 55, spread: 70, origin: { y: 0.65 } });
+      if (typeof window.v64PlayChestSfx === 'function') window.v64PlayChestSfx();
+      if (typeof window.v63AwardTheoryProgress === 'function') {
+        window.v63AwardTheoryProgress(firstTime ? 20 : 8, firstTime ? 5 : 2, ui.chkScore, true);
+      }
+      if (typeof window.v45CompanionSay === 'function') {
+        window.v45CompanionSay('Tuyệt vời! Em đã thuộc thêm một bí kíp lý thuyết mới rồi!', true);
+      }
+    }
+    renderTheoryModal();
+  };
+
+  // Flashcard Deck Controls
+  window.v66FcFilter = function (f) { ui.fcFilter = f; ui.fcIdx = 0; ui.fcFlipped = false; renderTheoryModal(); };
+  window.v66FcFlip = function () { ui.fcFlipped = !ui.fcFlipped; renderTheoryModal(); };
+  window.v66FcMove = function (delta) {
+    const pack = getActivePack();
+    if (!pack) return;
+    const secs = pack.sections || [];
+    const allDeck = [];
+    secs.forEach((s, idx) => (s.flashcards || []).forEach(c => allDeck.push({ ...c, secIdx: idx })));
+    const deck = ui.fcFilter === 'all' ? allDeck : allDeck.filter(c => String(c.secIdx) === String(ui.fcFilter));
+    if (!deck.length) return;
+    ui.fcIdx = (ui.fcIdx + delta + deck.length) % deck.length;
+    ui.fcFlipped = false;
+    renderTheoryModal();
+  };
+  window.v66FcShuffle = function () {
+    const pack = getActivePack();
+    if (!pack) return;
+    (pack.sections || []).forEach(s => {
+      if (Array.isArray(s.flashcards)) s.flashcards.sort(() => Math.random() - 0.5);
+    });
+    ui.fcIdx = 0; ui.fcFlipped = false;
+    renderTheoryModal();
+  };
+  window.v66FcMarkKnown = function (uid) {
+    ui.fcKnown[uid] = !ui.fcKnown[uid];
+    if (ui.fcKnown[uid]) playSfx(true);
+    renderTheoryModal();
+  };
+
+  // Full 30s Speed Sorting Game
+  window.v66SelectFullGame = function (gid) {
+    stopFullGameTimer();
+    ui.gameId = gid;
+    ui.gameRunning = false;
+    ui.gameFinished = false;
+    renderTheoryModal();
+  };
+
+  function refillGameQueue(game) {
+    const copy = (game.items || []).slice().sort(() => Math.random() - 0.5);
+    ui.gameQueue.push(...copy);
+  }
+
+  window.v66StartFullGame = function () {
+    const pack = getActivePack();
+    const games = (pack && pack.sortGames) || [];
+    const game = games.find(g => g.id === ui.gameId) || games[0];
+    if (!game) return;
+    stopFullGameTimer();
+    ui.gameId = game.id;
+    ui.gameRunning = true;
+    ui.gameFinished = false;
+    ui.gameTime = 30;
+    ui.gameScore = 0;
+    ui.gameCombo = 0;
+    ui.gameMaxCombo = 0;
+    ui.gameTotalAns = 0;
+    ui.gameFeedback = '';
+    ui.gameQueue = [];
+    refillGameQueue(game);
+    refillGameQueue(game);
+    renderTheoryModal();
+
+    ui.gameTimer = setInterval(() => {
+      if (!ui.open || !ui.gameRunning) { stopFullGameTimer(); return; }
+      ui.gameTime--;
+      if (ui.gameTime <= 0) {
+        stopFullGameTimer();
+        ui.gameRunning = false;
+        ui.gameFinished = true;
+        const xpEarned = Math.min(40, Math.max(10, ui.gameScore * 3));
+        const starEarned = ui.gameScore >= 8 ? 5 : 2;
+        if (window.confetti && ui.gameScore >= 6) confetti({ particleCount: 50, spread: 68, origin: { y: 0.65 } });
+        if (typeof window.v63AwardTheoryProgress === 'function') {
+          window.v63AwardTheoryProgress(xpEarned, starEarned, ui.gameScore, true);
+        }
+      }
+      renderTheoryModal();
+    }, 1000);
+  };
+
+  window.v66FullGamePick = function (side) {
+    if (!ui.gameRunning || !ui.gameQueue.length) return;
+    const pack = getActivePack();
+    const games = (pack && pack.sortGames) || [];
+    const game = games.find(g => g.id === ui.gameId) || games[0];
+    const item = ui.gameQueue[0];
+    const ok = item.side === side;
+    ui.gameTotalAns++;
+    playSfx(ok);
+    if (ok) {
+      ui.gameScore++;
+      ui.gameCombo++;
+      ui.gameMaxCombo = Math.max(ui.gameMaxCombo, ui.gameCombo);
+      ui.gameFeedback = 'ok';
+      ui.gameQueue.shift();
+      if (ui.gameQueue.length < 4 && game) refillGameQueue(game);
+    } else {
+      ui.gameCombo = 0;
+      ui.gameFeedback = 'err';
+      // Đẩy thẻ sai xuống sau 3 vị trí để nhớ lại
+      ui.gameQueue.shift();
+      ui.gameQueue.splice(Math.min(3, ui.gameQueue.length), 0, item);
+    }
+    renderTheoryModal();
+    setTimeout(() => {
+      if (ui.open && ui.gameRunning) {
+        ui.gameFeedback = '';
+        renderTheoryModal();
+      }
+    }, 180);
+  };
+
+  // Phím tắt ← / → cho Game phân loại 30s & Esc để đóng
+  document.addEventListener('keydown', function (e) {
+    if (!ui.open) return;
+    if (e.key === 'Escape') { window.v66CloseTheoryHub(); return; }
+    if (ui.tab === 'game' && ui.gameRunning) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); window.v66FullGamePick('L'); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); window.v66FullGamePick('R'); }
+    } else if (ui.tab === 'flash') {
+      if (e.key === ' ') { e.preventDefault(); window.v66FcFlip(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); window.v66FcMove(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); window.v66FcMove(1); }
+    }
+  });
+
+  // Khởi tạo giao diện Giáo viên & cập nhật lại Sảnh Học sinh
+  function bootV66() {
+    getTheoryPacks();
+    renderTeacherTheoryBox();
+    try { if (typeof window.v63RefreshHub === 'function') window.v63RefreshHub(); } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(bootV66, 280));
+  } else {
+    setTimeout(bootV66, 280);
+  }
+  setTimeout(bootV66, 1200);
 })();
 </script>
 
