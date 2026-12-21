@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="6.6-v29-voice-dictation-practice-theory">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="6.8-v31-fix-theory-regex-syntax">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7015,7 +7015,7 @@ function ensure(){
   const home=$('v25StudentHome');
   if(!home||$('v30Library'))return;
   const lib=document.createElement('section');lib.id='v30Library';
-  lib.innerHTML='<div id="v30Head"><div><h3>📚 Kho đề</h3><div style="font-size:12px;color:#64748b">Lưu trên thiết bị này; có thể xuất/nhập gói đề để chuyển sang máy khác.</div></div><div style="display:flex;gap:6px"><button id="v30Refresh" type="button" style="padding:8px 11px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800">↻ Làm mới</button><button id="v30Toggle" type="button">▼ Mở rộng kho đề</button></div></div><div id="v30Body" class="v30-hide"><label for="v30Subject" style="display:block;font-size:12px;font-weight:800;margin-bottom:7px;color:#334155">Chọn môn học</label><select id="v30Subject"><option value="">Đang tải...</option></select><div id="v30TransferActions" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button id="v30ExportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#e0f2fe;color:#075985;font-size:11px;font-weight:800">⬇ Xuất gói đề</button><button id="v30ImportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800">⬆ Nhập gói đề</button><input id="v30ImportBankFile" type="file" accept=".json,application/json" hidden></div><div id="v30List"></div></div>';
+  lib.innerHTML='<div id="v30Head"><div><h3>📚 Kho đề <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#0d9488;color:#fff;font-size:10px;font-weight:900;vertical-align:middle">v31</span></h3><div style="font-size:12px;color:#64748b">Lưu trên thiết bị này; có thể xuất/nhập gói đề để chuyển sang máy khác.</div></div><div style="display:flex;gap:6px"><button id="v30Refresh" type="button" style="padding:8px 11px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800">↻ Làm mới</button><button id="v30Toggle" type="button">▼ Mở rộng kho đề</button></div></div><div id="v30Body" class="v30-hide"><label for="v30Subject" style="display:block;font-size:12px;font-weight:800;margin-bottom:7px;color:#334155">Chọn môn học</label><select id="v30Subject"><option value="">Đang tải...</option></select><div id="v30TransferActions" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button id="v30ExportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#e0f2fe;color:#075985;font-size:11px;font-weight:800">⬇ Xuất gói đề</button><button id="v30ImportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800">⬆ Nhập gói đề</button><input id="v30ImportBankFile" type="file" accept=".json,application/json" hidden></div><div id="v30List"></div></div>';
   home.insertAdjacentElement('afterend',lib);
 
   const box=document.createElement('div');box.id='v30Companion';
@@ -8143,7 +8143,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!$('v361TeacherPanel')){
       const p=document.createElement('section');p.id='v361TeacherPanel';
       p.innerHTML=
-        '<h4>📤 PHÁT HÀNH KHO ĐỀ CHO HỌC SINH (TỰ ĐỘNG LÊN GITHUB / VERCEL)</h4>'+
+        '<h4>📤 PHÁT HÀNH KHO ĐỀ CHO HỌC SINH (TỰ ĐỘNG LÊN GITHUB / VERCEL) <span style="padding:2px 7px;border-radius:999px;background:#0d9488;color:#fff;font-size:10px;font-weight:900">Bản v31</span></h4>'+
         '<div>Sau khi nạp đề Word/PDF hoặc sửa đáp án trên máy tính hay điện thoại, bấm nút <b>🚀 Đẩy tự động lên GitHub</b> — hệ thống sẽ tự gộp với các môn cũ và Vercel tự cập nhật cho học sinh sau ~30 giây.</div>'+
         '<div id="v53PublishHealthBadge">⏳ Đang kiểm tra kết nối đẩy tự động lên GitHub…</div>'+
         '<label class="v53-merge-opt"><input id="v53MergeToggle" type="checkbox" checked><span>Tự động gộp với các đề đang có trên web (giữ nguyên các môn cũ, chỉ thêm môn mới &amp; cập nhật câu đã sửa — rất an toàn khi thao tác trên điện thoại)</span></label>'+
@@ -13805,8 +13805,13 @@ function doPost(e) {
   #v54ChatFab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(37, 99, 235, 0.42); }
   body.v24-in-exam #v54ChatFab,
   body.v24-in-exam #v54ChatDrawer { display: none !important; }
-  /* Tránh đè nút Kho đề góc dưới trái ở chế độ Giáo viên -> dịch nút Chat lên trên một chút khi ở chế độ Giáo viên */
-  body:not(.v22-student-mode) #v54ChatFab { bottom: 64px; }
+  /* Tránh đè nút Kho đề góc dưới trái ở chế độ Giáo viên -> tách nút Chat sang góc dưới phải */
+  body:not(.v22-student-mode) #v54ChatFab { left: auto !important; right: 14px !important; bottom: 16px !important; }
+  body:not(.v22-student-mode) #v54ChatDrawer { left: auto !important; right: 12px !important; bottom: 68px !important; }
+  @media (max-width: 640px) {
+    body:not(.v22-student-mode) #v54ChatFab { left: auto !important; right: 10px !important; bottom: 12px !important; }
+    body:not(.v22-student-mode) main { padding-bottom: 84px !important; }
+  }
 
   #v54UnreadBadge {
     display: none; min-width: 20px; height: 20px; padding: 0 6px;
@@ -14695,7 +14700,7 @@ function doPost(e) {
 <!-- ===== V5.8 (Bản V20): TỐI ƯU HIỆU NĂNG - CẬP NHẬT ĐỀ THỦ CÔNG (XÓA SẠCH ĐỀ CŨ) - GIÃN BXH 15 PHÚT - THU GỌN KHO ĐỀ ===== -->
 <style id="v58-lightweight-style">
   /* Mặc định thu gọn Kho đề: chỉ hiện thanh tiêu đề và thanh thao tác nhanh */
-  #v30Library.v58-collapsed > :not(#v30Head):not(#v58QuickBar) {
+  #v30Library.v58-collapsed > :not(#v30Head):not(#v58QuickBar):not(#v66TeacherTheoryBox) {
     display: none !important;
   }
   #v30Library.v58-collapsed {
@@ -15097,15 +15102,18 @@ function doPost(e) {
       });
     }
 
-    // Mặc định thu gọn ngay lúc khởi tạo
-    setLibraryCollapsed(true);
-
-    // Chống các script cũ tự mở rộng lại khi người dùng chưa bấm
-    const guardTimer = setInterval(() => {
-      if (userExpandedLibrary) { clearInterval(guardTimer); return; }
-      if (!lib.classList.contains('v58-collapsed')) setLibraryCollapsed(true);
-    }, 350);
-    setTimeout(() => clearInterval(guardTimer), 5000);
+    // Chỉ mặc định thu gọn ở Chế độ học sinh; Chế độ giáo viên luôn mở sẵn để thấy Bí kíp & Phát hành
+    if (isStudentMode()) {
+      setLibraryCollapsed(true);
+      const guardTimer = setInterval(() => {
+        if (userExpandedLibrary || !isStudentMode()) { clearInterval(guardTimer); return; }
+        if (!lib.classList.contains('v58-collapsed')) setLibraryCollapsed(true);
+      }, 350);
+      setTimeout(() => clearInterval(guardTimer), 5000);
+    } else {
+      userExpandedLibrary = true;
+      setLibraryCollapsed(false);
+    }
   }
 
   document.addEventListener('click', function (e) {
@@ -15132,15 +15140,24 @@ function doPost(e) {
     }
   }, true);
 
-  // Khi chuyển vai trò hoặc đăng nhập xong -> mặc định thu gọn Kho đề
+  // Khi chuyển vai trò hoặc đăng nhập xong -> Giáo viên tự mở rộng Kho đề, Học sinh thu gọn gọn gàng
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest('#v22RoleToggle')) {
-      userExpandedLibrary = false;
-      setTimeout(() => setLibraryCollapsed(true), 200);
+      setTimeout(() => {
+        if (isStudentMode()) { userExpandedLibrary = false; setLibraryCollapsed(true); }
+        else { userExpandedLibrary = true; setLibraryCollapsed(false); }
+      }, 200);
     }
   });
   window.addEventListener('thithu:session-changed', () => {
-    if (!userExpandedLibrary) setTimeout(() => setLibraryCollapsed(true), 200);
+    setTimeout(() => {
+      if (isStudentMode()) {
+        if (!userExpandedLibrary) setLibraryCollapsed(true);
+      } else {
+        userExpandedLibrary = true;
+        setLibraryCollapsed(false);
+      }
+    }, 200);
   });
 
   if (document.readyState === 'loading') {
@@ -17987,12 +18004,32 @@ function doPost(e) {
 <style id="v66-theory-hub-style">
   /* Teacher Theory Upload Box inside #v30Library */
   #v66TeacherTheoryBox {
-    margin: 12px 0 6px;
-    padding: 14px 16px;
+    margin: 10px 0 14px;
+    padding: 14px 15px;
     border-radius: 16px;
-    border: 2px dashed #14b8a6;
+    border: 2px dashed #0d9488;
     background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%);
+    box-shadow: 0 4px 14px rgba(13, 148, 136, .08);
   }
+  @media (max-width: 640px) {
+    #v66TeacherTheoryBox .v66-t-controls { width: 100%; }
+    #v66TeacherTheoryBox .v66-t-controls select,
+    #v66TeacherTheoryBox .v66-t-controls label { flex: 1 1 100%; justify-content: center; text-align: center; }
+  }
+  #v66LeftShortcutWrap {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px dashed #14b8a6;
+    background: linear-gradient(135deg, #f0fdfa 0%, #ecfeff 100%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  body.v22-student-mode #v66LeftShortcutWrap,
+  body.v22-student-mode #v66LibPopupShortcut { display: none !important; }
   body.v22-student-mode #v66TeacherTheoryBox { display: none !important; }
   .v66-t-head {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
@@ -18693,18 +18730,23 @@ function doPost(e) {
   // =========================================================================
   // 2. QUẢN LÝ KHO LÝ THUYẾT (LOCALSTORAGE + ĐỒNG BỘ EXAM-BANK.JSON)
   // =========================================================================
+  let memTheoryPacks = null;
   function getTheoryPacks() {
     const saved = readJSON(STORAGE_KEY, null);
-    if (Array.isArray(saved) && saved.length) return saved;
-    if (Array.isArray(saved) && saved.length === 0) return [];
+    if (Array.isArray(saved) && saved.length) { memTheoryPacks = saved; return saved; }
+    if (Array.isArray(saved) && saved.length === 0) { memTheoryPacks = []; return []; }
+    if (Array.isArray(memTheoryPacks)) return memTheoryPacks;
     // Khởi tạo lần đầu kèm sẵn gói Bí kíp Tiếng Anh 6 để giáo viên & học sinh trải nghiệm ngay
     const init = [createBuiltinEnglish6Pack()];
+    memTheoryPacks = init;
     writeJSON(STORAGE_KEY, init);
     return init;
   }
 
   function saveTheoryPacks(list) {
-    writeJSON(STORAGE_KEY, Array.isArray(list) ? list : []);
+    const cleanList = Array.isArray(list) ? list : [];
+    memTheoryPacks = cleanList;
+    writeJSON(STORAGE_KEY, cleanList);
     try { renderTeacherTheoryBox(); } catch (_) {}
     try { if (typeof window.v63RefreshHub === 'function') window.v63RefreshHub(); } catch (_) {}
   }
@@ -18886,7 +18928,7 @@ function doPost(e) {
       if (/^nguồn\s*:/i.test(t)) { sourceNote = t; continue; }
 
       const mHead = t.match(/^(?:(?:PHẦN|CHỦ ĐỀ|BÀI|MỤC)\s*)?(\d+|[IVX]+)\s*[\.\)]\s*(.+)$/i);
-      if (mHead && t.length <= 120 && !/[;].*[→->]/.test(t)) {
+      if (mHead && t.length <= 120 && !/[;].*(?:→|->)/.test(t)) {
         pushCur();
         const num = sections.length + 1;
         const parts = mHead[2].split(/\s*[–—-]\s*/);
@@ -19015,7 +19057,9 @@ function doPost(e) {
 
   async function parseTheoryDocxFile(file, chosenSubject) {
     if (typeof JSZip === 'undefined') throw new Error('Thiếu thư viện JSZip để đọc file .docx');
-    const buf = await file.arrayBuffer();
+    const buf = (typeof readFileAsArrayBuffer === 'function')
+      ? await readFileAsArrayBuffer(file)
+      : (file.arrayBuffer ? await file.arrayBuffer() : await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsArrayBuffer(file); }));
     const zip = await JSZip.loadAsync(buf);
     const docEntry = zip.file('word/document.xml');
     if (!docEntry) throw new Error('File Word không hợp lệ (không tìm thấy word/document.xml).');
@@ -19069,9 +19113,13 @@ function doPost(e) {
     if (!box) {
       box = document.createElement('div');
       box.id = 'v66TeacherTheoryBox';
-      const anchor = document.getElementById('v361TeacherPanel') || lib.lastElementChild;
-      if (anchor && anchor.parentNode === lib) anchor.insertAdjacentElement('beforebegin', box);
-      else lib.appendChild(box);
+    }
+    // Đặt ngay đầu thẻ Kho đề (dưới #v30Head / #v58QuickBar, phía trên danh sách đề) để luôn thấy ngay không cần cuộn
+    const topAnchor = document.getElementById('v58QuickBar') || document.getElementById('v30Head');
+    if (topAnchor && topAnchor.parentNode === lib) {
+      if (topAnchor.nextElementSibling !== box) topAnchor.insertAdjacentElement('afterend', box);
+    } else if (box.parentNode !== lib) {
+      lib.prepend(box);
     }
 
     const packs = getTheoryPacks();
@@ -19100,7 +19148,7 @@ function doPost(e) {
           <div class="v66-t-title">📖 KHO BÍ KÍP LÝ THUYẾT (Tách riêng — không trộn vào câu hỏi thi)</div>
           <div class="text-[11px] font-semibold text-slate-600 mt-0.5">Nạp file Lý thuyết (.docx) theo môn → phần mềm tự tách Thẻ công thức màu, Flashcard lật 3D & Game phân loại, tự đóng gói chung khi bấm <b>🚀 Đẩy tự động lên GitHub</b>.</div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="v66-t-controls flex flex-wrap items-center gap-2">
           <select id="v66SubjectSelect" class="text-xs font-bold px-2.5 py-2 rounded-xl border border-teal-300 bg-white text-slate-700">
             <option value="AUTO">Tự nhận môn</option>
             <option value="Tiếng Anh">Tiếng Anh</option>
@@ -19113,7 +19161,7 @@ function doPost(e) {
           </select>
           <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm transition">
             <span>📤 Nạp file Lý thuyết (.docx)</span>
-            <input id="v66TheoryFileInput" type="file" accept=".docx" class="hidden" onchange="window.v66HandleTheoryUpload(this)">
+            <input id="v66TheoryFileInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" onchange="window.v66HandleTheoryUpload(this)">
           </label>
         </div>
       </div>
@@ -19870,19 +19918,84 @@ function doPost(e) {
     }
   });
 
-  // Khởi tạo giao diện Giáo viên & cập nhật lại Sảnh Học sinh
+  // Lối tắt nạp Lý thuyết ngay dưới khung tải đề thi bên trái & trong popup Kho đề góc dưới trái
+  function ensureTheoryShortcuts() {
+    const parseBtn = document.getElementById('btnParseText');
+    if (parseBtn && parseBtn.parentElement && !document.getElementById('v66LeftShortcutWrap')) {
+      const wrap = document.createElement('div');
+      wrap.id = 'v66LeftShortcutWrap';
+      wrap.innerHTML =
+        '<div style="font-size:11.5px;font-weight:800;color:#0f766e">📖 Có file Lý thuyết riêng (không trộn đề thi)?</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+          '<button type="button" id="v66JumpToTheoryBoxBtn" style="padding:7px 11px;border-radius:10px;border:1px solid #99f6e4;background:#fff;color:#0f766e;font-size:11.5px;font-weight:800;cursor:pointer">👁️ Xem Bí kíp</button>' +
+          '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:10px;background:#0d9488;color:#fff;font-size:11.5px;font-weight:900">' +
+            '<span>📤 Nạp Lý thuyết (.docx)</span>' +
+            '<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="window.v66HandleTheoryUpload(this)">' +
+          '</label>' +
+        '</div>';
+      parseBtn.parentElement.insertAdjacentElement('afterend', wrap);
+      const jb = document.getElementById('v66JumpToTheoryBoxBtn');
+      if (jb) jb.addEventListener('click', () => {
+        renderTeacherTheoryBox();
+        const tBox = document.getElementById('v66TeacherTheoryBox');
+        if (tBox) tBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else window.v66OpenTheoryHub();
+      });
+    }
+
+    const trAct = document.getElementById('v35TeacherTransferActions');
+    if (trAct && !document.getElementById('v66LibPopupShortcut')) {
+      const bar = document.createElement('div');
+      bar.id = 'v66LibPopupShortcut';
+      bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-radius:11px;border:1.5px dashed #14b8a6;background:#f0fdfa;margin-top:4px';
+      bar.innerHTML =
+        '<div style="width:100%;font-size:11px;font-weight:900;color:#0f766e">📖 Bí kíp Lý thuyết (riêng khỏi câu hỏi thi)</div>' +
+        '<label style="cursor:pointer;flex:1;text-align:center;padding:7px 10px;border-radius:8px;background:#0d9488;color:#fff;font-size:11px;font-weight:900">' +
+          '📤 Nạp Lý thuyết (.docx)' +
+          '<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="window.v66HandleTheoryUpload(this)">' +
+        '</label>' +
+        '<button type="button" onclick="window.v66OpenTheoryHub()" style="padding:7px 10px;border-radius:8px;background:#0284c7;color:#fff;font-size:11px;font-weight:900;border:0;cursor:pointer">👁️ Xem thử</button>';
+      trAct.insertAdjacentElement('afterend', bar);
+    }
+  }
+
+  // Khởi tạo giao diện Giáo viên & cập nhật lại Sảnh Học sinh (tự gắn lại nếu DOM tạo muộn)
   function bootV66() {
     getTheoryPacks();
     renderTeacherTheoryBox();
+    ensureTheoryShortcuts();
     try { if (typeof window.v63RefreshHub === 'function') window.v63RefreshHub(); } catch (_) {}
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(bootV66, 280));
+    document.addEventListener('DOMContentLoaded', () => { bootV66(); setTimeout(bootV66, 300); });
   } else {
-    setTimeout(bootV66, 280);
+    bootV66();
+    setTimeout(bootV66, 300);
   }
   setTimeout(bootV66, 1200);
+  setTimeout(bootV66, 2600);
+  window.addEventListener('thithu:session-changed', () => setTimeout(bootV66, 150));
+  window.addEventListener('pageshow', () => setTimeout(bootV66, 150));
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest('#v22RoleToggle, #v30Toggle, #v30Refresh')) {
+      setTimeout(bootV66, 120);
+    }
+  });
+
+  if (typeof MutationObserver === 'function') {
+    let obsDebounce = null;
+    const v66Obs = new MutationObserver(() => {
+      const needLibBox = document.getElementById('v30Library') && !document.getElementById('v66TeacherTheoryBox');
+      const needLeft = document.getElementById('btnParseText') && !document.getElementById('v66LeftShortcutWrap');
+      const needPopup = document.getElementById('v35TeacherTransferActions') && !document.getElementById('v66LibPopupShortcut');
+      if (needLibBox || needLeft || needPopup) {
+        clearTimeout(obsDebounce);
+        obsDebounce = setTimeout(bootV66, 80);
+      }
+    });
+    v66Obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
 })();
 </script>
 
