@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50" data-app-version="6.8-v31-fix-theory-regex-syntax">
+<html lang="vi" class="h-full bg-slate-50" data-app-version="6.9-v32-security-hardening-review">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -39,7 +39,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     
     <!-- SheetJS for Excel (.xlsx) -->
-    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     
     <!-- Google Fonts Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2609,7 +2609,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                             <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                                 isCompleted ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/30' : 'bg-indigo-500/30 text-indigo-300 border border-indigo-400/30'
                             }">${set.status}</span>
-                            <h3 class="font-extrabold text-sm text-white mt-1.5">${set.name}</h3>
+                            <h3 class="font-extrabold text-sm text-white mt-1.5">${escapeHtml(set.name)}</h3>
                             <p class="text-[11px] text-indigo-200/70 mt-0.5">
                                 <i class="fa-solid fa-list-check mr-1"></i>${set.questionCount} câu trắc nghiệm & tự luận
                             </p>
@@ -2960,7 +2960,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                                         class="px-2.5 py-1.5 text-xs border rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none transition ${
                                             isCorrect ? 'bg-emerald-50/70 border-emerald-300 font-semibold text-emerald-950' : 'bg-white border-slate-200'
                                         }">
-                                    ${optText.includes('<img') || optText.includes('<svg') ? `<div class="img-container">${optText}</div>` : ''}
+                                    ${optText.includes('<img') || optText.includes('<svg') ? `<div class="img-container">${sanitizeExamHtml(optText)}</div>` : ''}
                                 </div>
                             </div>
                         `;
@@ -2998,7 +2998,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                             class="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-medium text-slate-800 leading-relaxed">${escapeHtml(window.displayQ ? window.displayQ(q.question) : String(q.question || '').replace(/<br\s*\/?>/gi, '\n'))}</textarea>
                         
                         <!-- RENDER ILLUSTRATION IMAGES IF PRESENT -->
-                        ${q.question.includes('<img') || q.question.includes('<svg') || q.question.includes('<table') ? `<div class="img-container mt-2 overflow-x-auto">${q.question}</div>` : ''}
+                        ${q.question.includes('<img') || q.question.includes('<svg') || q.question.includes('<table') ? `<div class="img-container mt-2 overflow-x-auto">${sanitizeExamHtml(q.question)}</div>` : ''}
                     </div>
 
                     ${mainContentHTML}
@@ -3432,6 +3432,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
         }
 
         btnCloseQuizModal.addEventListener('click', () => {
+            if (window.stopEssayDictation) window.stopEssayDictation();
             interactiveQuizModal.classList.add('hidden');
             if (quizState.timerInterval) clearInterval(quizState.timerInterval);
             quizTimerBadge.classList.add('hidden');
@@ -3502,7 +3503,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                                 isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
                             }">${letters[optIdx]}</span>
                             <div class="flex-1 text-xs sm:text-sm leading-snug">
-                                <div>${optText}</div>
+                                <div>${sanitizeExamHtml(optText)}</div>
                             </div>
                         </button>
                     `;
@@ -3528,7 +3529,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                                 </span>
                             </div>
                             <h4 class="font-extrabold text-slate-800 text-sm sm:text-base leading-relaxed">
-                                ${q.question}
+                                ${sanitizeExamHtml(q.question)}
                             </h4>
                         </div>
 
@@ -3671,6 +3672,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
         };
 
         function submitQuiz() {
+            if (window.stopEssayDictation) window.stopEssayDictation();
             if (quizState.timerInterval) clearInterval(quizState.timerInterval);
             quizTimerBadge.classList.add('hidden');
 
@@ -3789,7 +3791,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                     </div>
 
                     <div>
-                        <h4 class="text-xl font-black text-slate-800">KẾT QUẢ BÀI THI - ${set.name}</h4>
+                        <h4 class="text-xl font-black text-slate-800">KẾT QUẢ BÀI THI - ${escapeHtml(set.name)}</h4>
                         <p class="text-xs text-slate-500 mt-1">Đúng ${mcqCorrectCount} / ${mcqTotal} câu trắc nghiệm &bull; Thời gian làm bài: ${minsTaken} phút ${secsTaken} giây</p>
                     </div>
 
@@ -3830,6 +3832,50 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
         }
+
+        // V32: Lọc an toàn HTML câu hỏi/đáp án từ file Word/JSON (chống XSS, giữ ảnh data:image/, SVG, bảng & định dạng chữ)
+        function sanitizeExamHtml(raw) {
+            if (raw == null || raw === '') return '';
+            const s = String(raw);
+            if (!/[<>]/.test(s)) return s;
+            try {
+                const tpl = document.createElement('template');
+                tpl.innerHTML = s;
+                const BLOCKED_TAGS = new Set(['script', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'style', 'link', 'meta', 'base', 'foreignobject']);
+                const walk = (node) => {
+                    const kids = Array.from(node.childNodes || []);
+                    for (const ch of kids) {
+                        if (ch.nodeType !== 1) continue;
+                        const tag = String(ch.tagName || '').toLowerCase();
+                        if (BLOCKED_TAGS.has(tag)) {
+                            ch.remove();
+                            continue;
+                        }
+                        for (const attr of Array.from(ch.attributes || [])) {
+                            const name = String(attr.name || '').toLowerCase();
+                            const val = String(attr.value || '').trim();
+                            if (name.startsWith('on') || name === 'srcdoc') {
+                                ch.removeAttribute(attr.name);
+                                continue;
+                            }
+                            if ((name === 'href' || name === 'src' || name === 'xlink:href') && val) {
+                                const low = val.replace(/[\s\u0000-\u001f]+/g, '').toLowerCase();
+                                const safeUri = low.startsWith('data:image/') || low.startsWith('https://') || low.startsWith('http://') || low.startsWith('#') || low.startsWith('/');
+                                if (!safeUri || low.startsWith('data:image/svg')) {
+                                    ch.removeAttribute(attr.name);
+                                }
+                            }
+                        }
+                        walk(ch);
+                    }
+                };
+                walk(tpl.content);
+                return tpl.innerHTML;
+            } catch (_) {
+                return escapeHtml(s);
+            }
+        }
+        window.v32SanitizeExamHtml = sanitizeExamHtml;
     </script>
 <script>
 /* ===== MODULE V2: đọc Word theo cấu trúc, công thức, đáp án từ in đậm/gạch chân, đối chiếu file đáp án, OCR ===== */
@@ -4005,7 +4051,7 @@ TL: Cơ thể đơn bào chỉ gồm 1 tế bào thực hiện mọi chức năn
     return out.flatMap(q => { const r = build(q); return Array.isArray(r) ? r : [r]; }).filter(Boolean);
   }
 
-  const TEX_SYM = { '\\notin': '∉', '\\in': '∈', '\\subseteq': '⊆', '\\subset': '⊂', '\\supseteq': '⊇', '\\supset': '⊃', '\\emptyset': '∅', '\\varnothing': '∅', '\\cup': '∪', '\\cap': '∩', '\\leq': '≤', '\\le': '≤', '\\geq': '≥', '\\ge': '≥', '\\neq': '≠', '\\ne': '≠', '\\times': '×', '\\ldots': '…', '\\dots': '…', '\\cdots': '⋯', '\\cdot': '·', '\\cdot': '·', '\\div': '÷', '\\pm': '±', '\\infty': '∞', '\\approx': '≈', '\\to': '→', '\\rightarrow': '→', '\\Rightarrow': '⇒', '\\Leftrightarrow': '⇔', '\\forall': '∀', '\\exists': '∃', '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\pi': 'π', '\\theta': 'θ', '\\lambda': 'λ', '\\mu': 'μ', '\\sigma': 'σ', '\\omega': 'ω', '\\{': '{', '\\}': '}', '\\%': '%', '\\,': ' ', '\\;': ' ', '\\!': '', '\\ ': ' ' };
+  const TEX_SYM = { '\\notin': '∉', '\\in': '∈', '\\subseteq': '⊆', '\\subset': '⊂', '\\supseteq': '⊇', '\\supset': '⊃', '\\emptyset': '∅', '\\varnothing': '∅', '\\cup': '∪', '\\cap': '∩', '\\leq': '≤', '\\le': '≤', '\\geq': '≥', '\\ge': '≥', '\\neq': '≠', '\\ne': '≠', '\\times': '×', '\\ldots': '…', '\\dots': '…', '\\cdots': '⋯', '\\cdot': '·', '\\div': '÷', '\\pm': '±', '\\infty': '∞', '\\approx': '≈', '\\to': '→', '\\rightarrow': '→', '\\Rightarrow': '⇒', '\\Leftrightarrow': '⇔', '\\forall': '∀', '\\exists': '∃', '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\pi': 'π', '\\theta': 'θ', '\\lambda': 'λ', '\\mu': 'μ', '\\sigma': 'σ', '\\omega': 'ω', '\\{': '{', '\\}': '}', '\\%': '%', '\\,': ' ', '\\;': ' ', '\\!': '', '\\ ': ' ' };
   const texPlain = s => {
     let t = String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\$/g, '');
     const SUPC = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻' };
@@ -7015,7 +7061,7 @@ function ensure(){
   const home=$('v25StudentHome');
   if(!home||$('v30Library'))return;
   const lib=document.createElement('section');lib.id='v30Library';
-  lib.innerHTML='<div id="v30Head"><div><h3>📚 Kho đề <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#0d9488;color:#fff;font-size:10px;font-weight:900;vertical-align:middle">v31</span></h3><div style="font-size:12px;color:#64748b">Lưu trên thiết bị này; có thể xuất/nhập gói đề để chuyển sang máy khác.</div></div><div style="display:flex;gap:6px"><button id="v30Refresh" type="button" style="padding:8px 11px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800">↻ Làm mới</button><button id="v30Toggle" type="button">▼ Mở rộng kho đề</button></div></div><div id="v30Body" class="v30-hide"><label for="v30Subject" style="display:block;font-size:12px;font-weight:800;margin-bottom:7px;color:#334155">Chọn môn học</label><select id="v30Subject"><option value="">Đang tải...</option></select><div id="v30TransferActions" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button id="v30ExportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#e0f2fe;color:#075985;font-size:11px;font-weight:800">⬇ Xuất gói đề</button><button id="v30ImportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800">⬆ Nhập gói đề</button><input id="v30ImportBankFile" type="file" accept=".json,application/json" hidden></div><div id="v30List"></div></div>';
+  lib.innerHTML='<div id="v30Head"><div><h3>📚 Kho đề <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#0d9488;color:#fff;font-size:10px;font-weight:900;vertical-align:middle">v32</span></h3><div style="font-size:12px;color:#64748b">Lưu trên thiết bị này; có thể xuất/nhập gói đề để chuyển sang máy khác.</div></div><div style="display:flex;gap:6px"><button id="v30Refresh" type="button" style="padding:8px 11px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800">↻ Làm mới</button><button id="v30Toggle" type="button">▼ Mở rộng kho đề</button></div></div><div id="v30Body" class="v30-hide"><label for="v30Subject" style="display:block;font-size:12px;font-weight:800;margin-bottom:7px;color:#334155">Chọn môn học</label><select id="v30Subject"><option value="">Đang tải...</option></select><div id="v30TransferActions" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button id="v30ExportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#e0f2fe;color:#075985;font-size:11px;font-weight:800">⬇ Xuất gói đề</button><button id="v30ImportBank" type="button" style="padding:9px 12px;border-radius:10px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800">⬆ Nhập gói đề</button><input id="v30ImportBankFile" type="file" accept=".json,application/json" hidden></div><div id="v30List"></div></div>';
   home.insertAdjacentElement('afterend',lib);
 
   const box=document.createElement('div');box.id='v30Companion';
@@ -7881,15 +7927,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
     const exams=Array.from(byCid.values()).sort((a,b)=>(Number(b.t)||0)-(Number(a.t)||0));
     const localLb=(localStorage.getItem('thithu_cloud_leaderboard_url_v1')||'').trim();
+    // V32 SECURITY: Không bao giờ đóng gói trường password học sinh vào file công khai exam-bank.json!
+    const stripAccountSecrets=(arr)=>Array.isArray(arr)?arr.filter(a=>a&&a.username).map(a=>({
+      username:String(a.username||'').trim().toLowerCase(),
+      fullName:String(a.fullName||'').trim(),
+      className:String(a.className||'').trim(),
+      status:a.status==='locked'?'locked':'active'
+    })):[];
     let localAcc=[];try{localAcc=JSON.parse(localStorage.getItem('thithu_student_accounts_v1')||'[]')||[];}catch(_){}
+    const safePublicAccounts=stripAccountSecrets(localAcc.length?localAcc:remoteAcc);
 
     let localTheories=[];
     try{
       if(typeof window.v66GetPublishableTheories==='function') localTheories=window.v66GetPublishableTheories();
       else localTheories=JSON.parse(localStorage.getItem('thithu_theory_packs_v1')||'[]')||[];
     }catch(_){}
-    if(localTheories.length&&exams.length){
-      exams[0]={...exams[0], _attachedTheories:localTheories};
+    if(exams.length){
+      exams[0]={...exams[0], _attachedTheories:localTheories, _theoriesExplicit:true};
     }
     const pack={
       format:FORMAT,
@@ -7898,8 +7952,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       exportedAt:new Date().toISOString(),
       examCount:exams.length,
       leaderboardUrl:localLb||remoteLb,
-      studentAccounts:localAcc.length?localAcc:remoteAcc,
+      studentAccounts:safePublicAccounts,
       theories:localTheories,
+      theoriesExplicit:true,
       exams
     };
     return {pack, ownCount:ownExams.length, totalCount:exams.length};
@@ -8143,7 +8198,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!$('v361TeacherPanel')){
       const p=document.createElement('section');p.id='v361TeacherPanel';
       p.innerHTML=
-        '<h4>📤 PHÁT HÀNH KHO ĐỀ CHO HỌC SINH (TỰ ĐỘNG LÊN GITHUB / VERCEL) <span style="padding:2px 7px;border-radius:999px;background:#0d9488;color:#fff;font-size:10px;font-weight:900">Bản v31</span></h4>'+
+        '<h4>📤 PHÁT HÀNH KHO ĐỀ CHO HỌC SINH (TỰ ĐỘNG LÊN GITHUB / VERCEL) <span style="padding:2px 7px;border-radius:999px;background:#0d9488;color:#fff;font-size:10px;font-weight:900">Bản v32</span></h4>'+
         '<div>Sau khi nạp đề Word/PDF hoặc sửa đáp án trên máy tính hay điện thoại, bấm nút <b>🚀 Đẩy tự động lên GitHub</b> — hệ thống sẽ tự gộp với các môn cũ và Vercel tự cập nhật cho học sinh sau ~30 giây.</div>'+
         '<div id="v53PublishHealthBadge">⏳ Đang kiểm tra kết nối đẩy tự động lên GitHub…</div>'+
         '<label class="v53-merge-opt"><input id="v53MergeToggle" type="checkbox" checked><span>Tự động gộp với các đề đang có trên web (giữ nguyên các môn cũ, chỉ thêm môn mới &amp; cập nhật câu đã sửa — rất an toàn khi thao tác trên điện thoại)</span></label>'+
@@ -12044,28 +12099,84 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const ADMIN_PIN_KEY = 'thithu_teacher_admin_pin_v1';
 
   const APPS_SCRIPT_CODE = `// =========================================================================
-// MÃ KẾT NỐI GOOGLE SHEETS V5.7 (NÂNG CẤP TỪ V5.6):
-// TÀI KHOẢN + AVATAR TỰ CHỌN + BẢNG XẾP HẠNG TUẦN + TRỰC TUYẾN + CHAT + ĐẤU TRƯỜNG THÁCH ĐẤU 1v1
+// MÃ KẾT NỐI GOOGLE SHEETS V5.8 (BẢO MẬT & ỔN ĐỊNH - NÂNG CẤP TỪ V5.7):
+// TÀI KHOẢN + AVATAR + BẢNG XẾP HẠNG (CÓ CACHE) + TRỰC TUYẾN + CHAT + ĐẤU TRƯỜNG 1v1
+// Cải tiến bảo mật & hiệu năng V5.8:
+// - Mã PIN giáo viên đọc ưu tiên từ Script Properties (THITHU_ADMIN_PIN), hỗ trợ đổi PIN từ web.
+// - Khóa lỗ hổng sendChat (bắt buộc mật khẩu), liveState (GET chỉ trả tin công khai, POST xác thực mới trả tin riêng 1-1).
+// - Chuyển listAccounts sang POST (không gửi PIN qua URL GET).
+// - Xác thực tài khoản ở submitScore, heartbeat, leave, create/join/submitChallenge; giới hạn phòng 1v1 tối đa 2 người.
+// - Chống Formula Injection (=, +, -, @) trước khi ghi Sheet; bọc LockService chống lệch dòng; sửa lỗi trùng dòng bulkAddAccounts.
+// - Bỏ avatarDataUrl khỏi PRESENCE_CACHE_KEY tránh tràn 100 KB CacheService; bổ sung cache bảng xếp hạng & avatar.
 // Hướng dẫn cập nhật:
 // 1. Mở Google Sheets -> Tiện ích mở rộng -> Apps Script -> Xóa mã cũ, dán toàn bộ mã này.
-// 2. Có thể đổi mã PIN quản trị của giáo viên ở dòng ADMIN_PIN bên dưới (mặc định: 009119).
+// 2. (Khuyến nghị) Vào Cài đặt dự án (Project Settings) -> Thuộc tính tập lệnh (Script Properties)
+//    -> Thêm thuộc tính THITHU_ADMIN_PIN với mã PIN riêng của giáo viên (nếu chưa cài sẽ dùng mặc định 009119).
 // 3. Bấm Triển khai (Deploy) -> Quản lý các mục triển khai (Manage deployments)
-//    -> Bấm biểu tượng cây bút (Chỉnh sửa) -> Phiên bản: chọn "Phiên bản mới" -> Bấm Triển khai.
-//    (URL Web App sẽ giữ nguyên không cần dán lại vào web!)
+//    -> Biểu tượng cây bút (Chỉnh sửa) -> Phiên bản: chọn "Phiên bản mới" -> Bấm Triển khai.
 // =========================================================================
 
-const ADMIN_PIN = '009119'; // Giáo viên có thể đổi mã PIN quản trị tại đây
+const DEFAULT_ADMIN_PIN = '009119';
+const ADMIN_PIN_PROP = 'THITHU_ADMIN_PIN';
 const SCORE_SHEET = 'BangXepHang';
 const ACCOUNT_SHEET = 'TaiKhoanHocSinh';
 const CHAT_SHEET = 'ChatTraoDoi';
-const PRESENCE_CACHE_KEY = 'THITHU_LIVE_PRESENCE_V1';
+
+const PRESENCE_CACHE_KEY = 'THITHU_LIVE_PRESENCE_V2';
 const CHAT_CACHE_KEY = 'THITHU_LIVE_CHAT_V1';
+const LEADERBOARD_CACHE_KEY = 'THITHU_LEADERBOARD_CACHE_V1';
+const AVATAR_CACHE_KEY = 'THITHU_AVATAR_MAP_CACHE_V1';
 const CHAT_LOCK_PROP = 'THITHU_CHAT_LOCKED_V1';
-const PRESENCE_TTL_MS = 95000; // Tự coi là ngoại tuyến sau 95 giây không có tín hiệu
+const PRESENCE_TTL_MS = 95000;
 const BANK_UPDATE_PROP = 'THITHU_BANK_UPDATE_V1';
 const BANK_UPDATE_CACHE_KEY = 'THITHU_BANK_UPDATE_CACHE_V1';
 const CHALLENGE_PREFIX = 'THITHU_DUEL_ROOM_V1_';
-const CHALLENGE_TTL_SEC = 2700; // Phòng thách đấu 1v1 tự hủy sau 45 phút (lưu trong Cache, không làm nặng Sheets)
+const CHALLENGE_TTL_SEC = 2700;
+const MAX_CACHE_BYTES = 92000;
+
+function getAdminPin_() {
+  try {
+    const p = PropertiesService.getScriptProperties().getProperty(ADMIN_PIN_PROP);
+    if (p && String(p).trim()) return String(p).trim();
+  } catch (_) {}
+  return DEFAULT_ADMIN_PIN;
+}
+
+function safeCell_(val, maxLen) {
+  let s = String(val == null ? '' : val).replace(/\\r\\n?/g, '\\n').trim();
+  if (maxLen && s.length > maxLen) s = s.slice(0, maxLen);
+  if (/^[=+\\-@\\t\\r]/.test(s)) s = "'" + s;
+  return s;
+}
+
+function safeCachePut_(key, valueStr, ttlSec) {
+  try {
+    const s = String(valueStr || '');
+    const byteLen = Utilities.newBlob(s).getBytes().length;
+    if (byteLen < MAX_CACHE_BYTES) {
+      CacheService.getScriptCache().put(key, s, ttlSec);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function sha256Hex_(input) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(input || ''), Utilities.Charset.UTF_8);
+  return bytes.map(b => ('0' + ((b < 0 ? b + 256 : b).toString(16))).slice(-2)).join('');
+}
+
+function passwordMatches_(storedPass, inputPass) {
+  const stored = String(storedPass || '').trim();
+  const input = String(inputPass || '').trim();
+  if (!stored || !input) return false;
+  if (stored.indexOf('sha256$') === 0) {
+    const parts = stored.split('$');
+    if (parts.length !== 3) return false;
+    return sha256Hex_(parts[1] + ':' + input) === parts[2];
+  }
+  return stored === input;
+}
 
 function getScoreSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -12127,14 +12238,24 @@ function readBankUpdate_() {
       cache.put(BANK_UPDATE_CACHE_KEY, '__NONE__', 300);
       return null;
     }
-    cache.put(BANK_UPDATE_CACHE_KEY, raw, 300);
+    safeCachePut_(BANK_UPDATE_CACHE_KEY, raw, 300);
     return JSON.parse(raw);
   } catch (_) {
     return null;
   }
 }
 
-function readAllScores_() {
+function readAllScores_(skipCache) {
+  const cache = CacheService.getScriptCache();
+  if (!skipCache) {
+    try {
+      const cached = cache.get(LEADERBOARD_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+  }
   const sh = getScoreSheet_();
   const values = sh.getDataRange().getValues();
   const rows = [];
@@ -12155,7 +12276,9 @@ function readAllScores_() {
       correctQ: Number(r[10]) || 0
     });
   }
-  return rows.reverse();
+  const out = rows.reverse();
+  safeCachePut_(LEADERBOARD_CACHE_KEY, JSON.stringify(out), 90);
+  return out;
 }
 
 function readAllAccounts_() {
@@ -12182,6 +12305,20 @@ function readAllAccounts_() {
   return list;
 }
 
+function verifyStudentAccount_(accounts, username, password) {
+  const uname = String(username || '').trim().toLowerCase();
+  const pass = String(password || '').trim();
+  if (!uname || !pass) return { ok: false, error: 'Thiếu tên đăng nhập hoặc mật khẩu.' };
+  const hit = accounts.find(a => a.username === uname);
+  if (!hit || !passwordMatches_(hit.password, pass)) {
+    return { ok: false, error: 'Không xác thực được tài khoản học sinh.' };
+  }
+  if (hit.status === 'locked') {
+    return { ok: false, error: 'Tài khoản đang bị tạm khóa.' };
+  }
+  return { ok: true, account: hit };
+}
+
 function extractPublicAvatar_(comp) {
   if (!comp || typeof comp !== 'object') return null;
   const rawUrl = typeof comp.studentAvatarDataUrl === 'string' ? comp.studentAvatarDataUrl : '';
@@ -12195,13 +12332,24 @@ function extractPublicAvatar_(comp) {
   };
 }
 
-function buildAvatarMap_() {
+function buildAvatarMap_(skipCache) {
+  const cache = CacheService.getScriptCache();
+  if (!skipCache) {
+    try {
+      const cached = cache.get(AVATAR_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (_) {}
+  }
   const accounts = readAllAccounts_();
   const map = {};
   accounts.forEach(a => {
     const av = extractPublicAvatar_(a.companionConfig);
     if (av) map[a.username] = av;
   });
+  safeCachePut_(AVATAR_CACHE_KEY, JSON.stringify(map), 180);
   return map;
 }
 
@@ -12215,7 +12363,7 @@ function readChallengeRoom_(code) {
 
 function saveChallengeRoom_(room) {
   if (!room || !room.code) return;
-  CacheService.getScriptCache().put(CHALLENGE_PREFIX + room.code, JSON.stringify(room), CHALLENGE_TTL_SEC);
+  safeCachePut_(CHALLENGE_PREFIX + room.code, JSON.stringify(room), CHALLENGE_TTL_SEC);
 }
 
 function readPresenceMap_() {
@@ -12246,11 +12394,11 @@ function presenceListFromMap_(map) {
     });
 }
 
+// Không lưu avatarDataUrl vào PRESENCE_CACHE_KEY để tránh vượt giới hạn 100 KB của CacheService
 function updatePresence_(entry, removeOnly) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(4000);
-    const cache = CacheService.getScriptCache();
     const map = readPresenceMap_();
     const key = String(entry.username || '').trim().toLowerCase();
     if (key) {
@@ -12268,12 +12416,11 @@ function updatePresence_(entry, removeOnly) {
           progress: String(entry.progress || '').slice(0, 40),
           avatarPreset: String(entry.avatarPreset || 'owl').slice(0, 24),
           avatarFrame: String(entry.avatarFrame || 'none').slice(0, 24),
-          avatarDataUrl: (typeof entry.avatarDataUrl === 'string' && entry.avatarDataUrl.indexOf('data:image/') === 0 && entry.avatarDataUrl.length <= 18000) ? entry.avatarDataUrl : '',
           studentTitle: String(entry.studentTitle || '').slice(0, 40),
           lastSeen: Date.now()
         };
       }
-      cache.put(PRESENCE_CACHE_KEY, JSON.stringify(map), 600);
+      safeCachePut_(PRESENCE_CACHE_KEY, JSON.stringify(map), 600);
     }
     return presenceListFromMap_(map);
   } finally {
@@ -12308,17 +12455,16 @@ function readRecentChats_() {
       text: String(r[8] || '')
     });
   }
-  try { cache.put(CHAT_CACHE_KEY, JSON.stringify(list), 120); } catch (_) {}
+  safeCachePut_(CHAT_CACHE_KEY, JSON.stringify(list), 120);
   return list;
 }
 
-function filterChatsForUser_(allChats, viewerUser, viewerRole) {
+function filterChatsForUser_(allChats, viewerUser, isAuthenticatedTeacher, isAuthenticatedStudent) {
   const u = String(viewerUser || '').trim().toLowerCase();
-  const isTeacher = viewerRole === 'teacher';
   return allChats.filter(m => {
     if (!m.toUser || m.toUser === 'all') return true;
-    if (isTeacher) return true; // Giáo viên có thể theo dõi để hỗ trợ & quản lý lớp
-    if (!u) return false;
+    if (isAuthenticatedTeacher) return true;
+    if (!isAuthenticatedStudent || !u) return false;
     return m.fromUser === u || m.toUser === u;
   }).slice(-70);
 }
@@ -12327,15 +12473,14 @@ function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'leaderboard';
 
+    // GET liveState không có xác thực -> chỉ trả tin nhắn công khai (không lộ tin nhắn riêng 1-1)
     if (action === 'liveState') {
-      const uname = String((e.parameter && e.parameter.username) || '').trim().toLowerCase();
-      const role = String((e.parameter && e.parameter.role) || 'student').trim().toLowerCase();
       const online = presenceListFromMap_(readPresenceMap_());
       const allChats = readRecentChats_();
-      const messages = filterChatsForUser_(allChats, uname, role);
+      const messages = filterChatsForUser_(allChats, '', false, false);
       return jsonOut_({
         ok: true,
-        version: '5.7',
+        version: '5.8',
         online: online,
         messages: messages,
         chatLocked: isChatLocked_(),
@@ -12344,29 +12489,9 @@ function doGet(e) {
       });
     }
 
+    // Chặn truyền mã PIN qua URL GET
     if (action === 'listAccounts') {
-      const pin = String((e.parameter && e.parameter.adminPin) || '').trim();
-      if (pin !== ADMIN_PIN) return jsonOut_({ ok: false, error: 'Sai mã PIN giáo viên!' });
-      const accounts = readAllAccounts_();
-      const scores = readAllScores_();
-      const statsMap = {};
-      scores.forEach(s => {
-        const key = String(s.studentId || '').toLowerCase().replace(/^acc_/, '');
-        if (!statsMap[key]) statsMap[key] = { attempts: 0, stars: 0 };
-        statsMap[key].attempts++;
-        statsMap[key].stars += Number(s.stars) || 0;
-      });
-      const enriched = accounts.map(a => ({
-        username: a.username,
-        password: a.password,
-        fullName: a.fullName,
-        className: a.className,
-        status: a.status,
-        createdAt: a.createdAt,
-        attempts: (statsMap[a.username] && statsMap[a.username].attempts) || 0,
-        stars: (statsMap[a.username] && statsMap[a.username].stars) || 0
-      }));
-      return jsonOut_({ ok: true, accounts: enriched, recordsCount: scores.length });
+      return jsonOut_({ ok: false, error: 'Vì bảo mật, hãy cập nhật bản web v32 trở lên (gửi mã PIN qua POST thay vì URL GET).' });
     }
 
     if (action === 'getChallenge') {
@@ -12376,8 +12501,8 @@ function doGet(e) {
       return jsonOut_({ ok: true, room: room, serverTime: Date.now() });
     }
 
-    const records = readAllScores_();
-    return jsonOut_({ ok: true, version: '5.7', count: records.length, records: records, avatars: buildAvatarMap_() });
+    const records = readAllScores_(false);
+    return jsonOut_({ ok: true, version: '5.8', count: records.length, records: records, avatars: buildAvatarMap_(false) });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   }
@@ -12388,20 +12513,86 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(raw);
     const action = body.action || 'submitScore';
+    const currentAdminPin = getAdminPin_();
 
-    // 0A. Cập nhật trạng thái đang trực tuyến / đang thi môn nào
+    // 0. Xác thực giáo viên phía server (POST)
+    if (action === 'verifyTeacher') {
+      const pin = String(body.adminPin || '').trim();
+      if (!pin || pin !== currentAdminPin) {
+        return jsonOut_({ ok: false, error: 'Sai mã PIN giáo viên!' });
+      }
+      return jsonOut_({ ok: true, version: '5.8' });
+    }
+
+    // 0.1. Lấy trạng thái trực tuyến + tin nhắn (có xác thực cho tin nhắn riêng 1-1 & giáo viên)
+    if (action === 'liveState') {
+      const role = String(body.role || 'student').trim().toLowerCase();
+      const uname = String(body.username || '').trim().toLowerCase();
+      let isAuthedTeacher = false;
+      let isAuthedStudent = false;
+
+      if (role === 'teacher' && String(body.adminPin || '').trim() === currentAdminPin) {
+        isAuthedTeacher = true;
+      } else if (uname && body.password) {
+        const check = verifyStudentAccount_(readAllAccounts_(), uname, body.password);
+        if (check.ok) isAuthedStudent = true;
+      }
+
+      const online = presenceListFromMap_(readPresenceMap_());
+      const allChats = readRecentChats_();
+      const messages = filterChatsForUser_(allChats, uname, isAuthedTeacher, isAuthedStudent);
+      return jsonOut_({
+        ok: true,
+        version: '5.8',
+        online: online,
+        messages: messages,
+        chatLocked: isChatLocked_(),
+        bankUpdate: readBankUpdate_(),
+        serverTime: Date.now()
+      });
+    }
+
+    // 0A. Cập nhật trạng thái đang trực tuyến / đang thi (có xác thực)
     if (action === 'heartbeat') {
+      const role = body.role === 'teacher' ? 'teacher' : 'student';
+      const uname = String(body.username || '').trim().toLowerCase();
+      if (role === 'teacher') {
+        if (String(body.adminPin || '').trim() !== currentAdminPin) {
+          return jsonOut_({ ok: false, error: 'Không xác thực được phiên giáo viên.' });
+        }
+      } else if (uname) {
+        const accounts = readAllAccounts_();
+        const exists = accounts.find(a => a.username === uname);
+        if (exists) {
+          const check = verifyStudentAccount_(accounts, uname, body.password);
+          if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+          body.fullName = check.account.fullName || body.fullName;
+          body.className = check.account.className || body.className;
+        }
+      }
       const online = updatePresence_(body, false);
       return jsonOut_({ ok: true, online: online, chatLocked: isChatLocked_(), bankUpdate: readBankUpdate_(), serverTime: Date.now() });
     }
 
-    // 0B. Rời khỏi phần mềm / đăng xuất
+    // 0B. Rời khỏi phần mềm / đăng xuất (có xác thực để không bị đẩy nhầm người khác)
     if (action === 'leave') {
+      const role = body.role === 'teacher' ? 'teacher' : 'student';
+      const uname = String(body.username || '').trim().toLowerCase();
+      if (role === 'teacher') {
+        if (String(body.adminPin || '').trim() !== currentAdminPin) return jsonOut_({ ok: false, error: 'Không hợp lệ.' });
+      } else if (uname) {
+        const accounts = readAllAccounts_();
+        const exists = accounts.find(a => a.username === uname);
+        if (exists) {
+          const check = verifyStudentAccount_(accounts, uname, body.password);
+          if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+        }
+      }
       updatePresence_(body, true);
       return jsonOut_({ ok: true });
     }
 
-    // 0C. Gửi tin nhắn trao đổi bài (phòng chung hoặc nhắn riêng 1-1)
+    // 0C. Gửi tin nhắn trao đổi bài (bắt buộc xác thực mật khẩu hoặc mã PIN)
     if (action === 'sendChat') {
       const role = body.role === 'teacher' ? 'teacher' : 'student';
       const uname = String(body.username || '').trim().toLowerCase();
@@ -12412,7 +12603,7 @@ function doPost(e) {
       let fromClass = String(body.className || '').trim().slice(0, 24);
 
       if (role === 'teacher') {
-        if (String(body.adminPin || '').trim() !== ADMIN_PIN) {
+        if (String(body.adminPin || '').trim() !== currentAdminPin) {
           return jsonOut_({ ok: false, error: 'Sai mã PIN giáo viên!' });
         }
         fromName = fromName || 'Giáo viên';
@@ -12421,17 +12612,12 @@ function doPost(e) {
         if (isChatLocked_()) {
           return jsonOut_({ ok: false, error: 'Giáo viên đang tạm khóa phòng chat trong giờ làm bài.' });
         }
-        const accounts = readAllAccounts_();
-        const pass = String(body.password || '').trim();
-        const hit = accounts.find(a => a.username === uname);
-        if (!hit || (pass && hit.password !== pass)) {
-          return jsonOut_({ ok: false, error: 'Không xác thực được tài khoản học sinh.' });
+        const check = verifyStudentAccount_(readAllAccounts_(), uname, body.password);
+        if (!check.ok) {
+          return jsonOut_({ ok: false, error: check.error });
         }
-        if (hit.status === 'locked') {
-          return jsonOut_({ ok: false, error: 'Tài khoản đang bị tạm khóa.' });
-        }
-        fromName = hit.fullName || fromName;
-        fromClass = hit.className || fromClass;
+        fromName = check.account.fullName || fromName;
+        fromClass = check.account.className || fromClass;
       }
 
       const toUser = String(body.toUser || 'all').trim().toLowerCase() || 'all';
@@ -12452,8 +12638,17 @@ function doPost(e) {
       try {
         lock.waitLock(4000);
         const sh = getChatSheet_();
-        sh.appendRow([msg.id, msg.time, msg.fromUser, msg.fromName, msg.fromClass, msg.role, msg.toUser, msg.toName, msg.text]);
-        // Giữ tối đa ~400 dòng gần nhất trong Sheet cho nhẹ
+        sh.appendRow([
+          msg.id,
+          msg.time,
+          safeCell_(msg.fromUser, 64),
+          safeCell_(msg.fromName, 60),
+          safeCell_(msg.fromClass, 24),
+          msg.role,
+          safeCell_(msg.toUser, 64),
+          safeCell_(msg.toName, 60),
+          safeCell_(msg.text, 320)
+        ]);
         const lastRow = sh.getLastRow();
         if (lastRow > 420) {
           sh.deleteRows(2, lastRow - 320);
@@ -12465,20 +12660,20 @@ function doPost(e) {
       return jsonOut_({ ok: true, message: msg });
     }
 
-    // 1. Học sinh đăng nhập -> xác thực và trả về toàn bộ thành tích + sao + nhân vật đồng hành
+    // 1. Học sinh đăng nhập
     if (action === 'login') {
       const uname = String(body.username || '').trim().toLowerCase();
       const pass = String(body.password || '').trim();
       if (!uname || !pass) return jsonOut_({ ok: false, error: 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!' });
-      const accounts = readAllAccounts_();
-      const hit = accounts.find(a => a.username === uname);
-      if (!hit || hit.password !== pass) {
-        return jsonOut_({ ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu. Hãy kiểm tra lại thông tin giáo viên đã cấp!' });
+      const check = verifyStudentAccount_(readAllAccounts_(), uname, pass);
+      if (!check.ok) {
+        const msg = check.error.indexOf('khóa') >= 0
+          ? 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ giáo viên!'
+          : 'Sai tên đăng nhập hoặc mật khẩu. Hãy kiểm tra lại thông tin giáo viên đã cấp!';
+        return jsonOut_({ ok: false, error: msg });
       }
-      if (hit.status === 'locked') {
-        return jsonOut_({ ok: false, error: 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ giáo viên!' });
-      }
-      const records = readAllScores_();
+      const hit = check.account;
+      const records = readAllScores_(false);
       return jsonOut_({
         ok: true,
         account: {
@@ -12489,36 +12684,53 @@ function doPost(e) {
           companionConfig: hit.companionConfig
         },
         records: records,
-        avatars: buildAvatarMap_()
+        avatars: buildAvatarMap_(false)
       });
     }
 
-    // 2. Lưu cấu hình nhân vật đồng hành theo tài khoản học sinh
+    // 2. Lưu cấu hình nhân vật đồng hành theo tài khoản học sinh (có LockService)
     if (action === 'saveCompanion') {
-      const uname = String(body.username || '').trim().toLowerCase();
-      const pass = String(body.password || '').trim();
-      const accounts = readAllAccounts_();
-      const hit = accounts.find(a => a.username === uname && a.password === pass);
-      if (!hit) return jsonOut_({ ok: false, error: 'Không xác thực được tài khoản.' });
-      const sh = getAccountSheet_();
-      sh.getRange(hit.rowIndex, 7).setValue(JSON.stringify(body.companionConfig || {}));
-      return jsonOut_({ ok: true });
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(5000);
+        const accounts = readAllAccounts_();
+        const check = verifyStudentAccount_(accounts, body.username, body.password);
+        if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+        const rawCfg = JSON.stringify(body.companionConfig || {});
+        if (rawCfg.length > 36000) {
+          return jsonOut_({ ok: false, error: 'Dữ liệu cấu hình nhân vật/ảnh đại diện quá lớn.' });
+        }
+        const sh = getAccountSheet_();
+        sh.getRange(check.account.rowIndex, 7).setValue(rawCfg);
+        CacheService.getScriptCache().remove(AVATAR_CACHE_KEY);
+        return jsonOut_({ ok: true });
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
     }
 
-    // 2B. ĐẤU TRƯỜNG THÁCH ĐẤU 1v1 (CacheService - siêu nhẹ, tự hủy sau 45 phút)
+    // 2B. ĐẤU TRƯỜNG THÁCH ĐẤU 1v1 (giới hạn 2 người + xác thực tài khoản)
     if (action === 'createChallenge') {
       const lock = LockService.getScriptLock();
       try {
         lock.waitLock(4000);
+        const uname = String(body.username || '').trim().toLowerCase() || ('hs_' + Date.now());
+        let hostName = String(body.fullName || uname).trim().slice(0, 60);
+        let hostClass = String(body.className || '').trim().slice(0, 24);
+        const accounts = readAllAccounts_();
+        const acc = accounts.find(a => a.username === uname);
+        if (acc) {
+          const check = verifyStudentAccount_(accounts, uname, body.password);
+          if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+          hostName = check.account.fullName || hostName;
+          hostClass = check.account.className || hostClass;
+        }
         let code = '';
-        for (let tries = 0; tries < 10; tries++) {
+        for (let tries = 0; tries < 15; tries++) {
           const cand = String(Math.floor(1000 + Math.random() * 9000));
           if (!readChallengeRoom_(cand)) { code = cand; break; }
         }
         if (!code) code = String(Date.now()).slice(-4);
-        const uname = String(body.username || '').trim().toLowerCase() || ('hs_' + Date.now());
-        const hostName = String(body.fullName || uname).trim().slice(0, 60);
-        const hostClass = String(body.className || '').trim().slice(0, 24);
         const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
         const room = {
           code: code,
@@ -12560,12 +12772,25 @@ function doPost(e) {
         const room = readChallengeRoom_(body.code);
         if (!room) return jsonOut_({ ok: false, error: 'Mã phòng không tồn tại hoặc đã hết hạn (45 phút).' });
         const uname = String(body.username || '').trim().toLowerCase() || ('hs_' + Date.now());
-        const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
+        let pName = String(body.fullName || uname).trim().slice(0, 60);
+        let pClass = String(body.className || '').trim().slice(0, 24);
+        const accounts = readAllAccounts_();
+        const acc = accounts.find(a => a.username === uname);
+        if (acc) {
+          const check = verifyStudentAccount_(accounts, uname, body.password);
+          if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+          pName = check.account.fullName || pName;
+          pClass = check.account.className || pClass;
+        }
         if (!room.players[uname]) {
+          if (Object.keys(room.players || {}).length >= 2) {
+            return jsonOut_({ ok: false, error: 'Phòng thách đấu 1v1 này đã đủ 2 người chơi!' });
+          }
+          const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
           room.players[uname] = {
             username: uname,
-            fullName: String(body.fullName || uname).trim().slice(0, 60),
-            className: String(body.className || '').trim().slice(0, 24),
+            fullName: pName,
+            className: pClass,
             avatarPreset: String(body.avatarPreset || 'owl').slice(0, 24),
             avatarFrame: String(body.avatarFrame || 'none').slice(0, 24),
             avatarDataUrl: avUrl,
@@ -12591,22 +12816,35 @@ function doPost(e) {
         const room = readChallengeRoom_(body.code);
         if (!room) return jsonOut_({ ok: false, error: 'Phòng thách đấu đã hết hạn.' });
         const uname = String(body.username || '').trim().toLowerCase();
+        if (!uname) return jsonOut_({ ok: false, error: 'Thiếu tài khoản người chơi.' });
+        const accounts = readAllAccounts_();
+        const acc = accounts.find(a => a.username === uname);
+        if (acc) {
+          const check = verifyStudentAccount_(accounts, uname, body.password);
+          if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+        }
+        if (!room.players[uname] && Object.keys(room.players || {}).length >= 2) {
+          return jsonOut_({ ok: false, error: 'Bạn không thuộc phòng thách đấu 1v1 này.' });
+        }
         const avUrl = (typeof body.avatarDataUrl === 'string' && body.avatarDataUrl.indexOf('data:image/') === 0 && body.avatarDataUrl.length <= 18000) ? body.avatarDataUrl : '';
         const existing = room.players[uname] || {};
+        const total = Math.max(1, Math.min(50, Number(body.total) || room.qCount || 10));
+        const correct = Math.max(0, Math.min(total, Number(body.correct) || 0));
+        const score = Math.max(0, Math.min(10, Number(body.score) || 0));
         room.players[uname] = {
           username: uname,
-          fullName: String(body.fullName || existing.fullName || uname).trim().slice(0, 60),
-          className: String(body.className || existing.className || '').trim().slice(0, 24),
+          fullName: String((acc && acc.fullName) || body.fullName || existing.fullName || uname).trim().slice(0, 60),
+          className: String((acc && acc.className) || body.className || existing.className || '').trim().slice(0, 24),
           avatarPreset: String(body.avatarPreset || existing.avatarPreset || 'owl').slice(0, 24),
           avatarFrame: String(body.avatarFrame || existing.avatarFrame || 'none').slice(0, 24),
           avatarDataUrl: avUrl || existing.avatarDataUrl || '',
           joinedAt: existing.joinedAt || Date.now(),
           finished: true,
           finishedAt: Date.now(),
-          score: Number(body.score) || 0,
-          correct: Number(body.correct) || 0,
-          total: Number(body.total) || room.qCount,
-          timeSec: Math.max(1, Number(body.timeSec) || 1)
+          score: score,
+          correct: correct,
+          total: total,
+          timeSec: Math.max(1, Math.min(7200, Number(body.timeSec) || 1))
         };
         saveChallengeRoom_(room);
         return jsonOut_({ ok: true, room: room });
@@ -12615,32 +12853,96 @@ function doPost(e) {
       }
     }
 
-    // 3. Lưu kết quả thi lên bảng BangXepHang
+    // 3. Lưu kết quả thi lên bảng BangXepHang (xác thực + clamp điểm + LockService + safeCell_)
     if (action === 'submitScore') {
       const data = body.record || body;
       if (!data || !data.studentName) return jsonOut_({ ok: false, error: 'Thiếu thông tin học sinh.' });
-      const sh = getScoreSheet_();
-      sh.appendRow([
-        String(data.id || ('lb_' + Date.now())),
-        String(data.date || new Date().toISOString()),
-        String(data.studentId || ''),
-        String(data.studentName || ''),
-        String(data.studentClass || ''),
-        String(data.examName || ''),
-        String(data.subject || 'Tổng hợp'),
-        Number(data.score) || 0,
-        Number(data.stars) || 0,
-        Number(data.totalQ) || 0,
-        Number(data.correctQ) || 0
-      ]);
+
+      const rawSid = String(data.studentId || '').trim();
+      const claimedUser = String(body.username || (rawSid.indexOf('acc_') === 0 ? rawSid.slice(4) : '')).trim().toLowerCase();
+      const isTeacherOverride = String(body.adminPin || '').trim() === currentAdminPin;
+
+      let verifiedAcc = null;
+      if (!isTeacherOverride && claimedUser) {
+        const accounts = readAllAccounts_();
+        const exists = accounts.find(a => a.username === claimedUser);
+        if (exists) {
+          const check = verifyStudentAccount_(accounts, claimedUser, body.password);
+          if (!check.ok) return jsonOut_({ ok: false, error: check.error });
+          verifiedAcc = check.account;
+        }
+      }
+
+      const totalQ = Math.max(0, Math.min(500, Number(data.totalQ) || 0));
+      const correctQ = Math.max(0, Math.min(totalQ || 500, Number(data.correctQ) || 0));
+      const scoreVal = Math.max(0, Math.min(10, Number(data.score) || 0));
+      const starsVal = Math.max(0, Math.min(50, Number(data.stars) || 0));
+
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(5000);
+        const sh = getScoreSheet_();
+        sh.appendRow([
+          safeCell_(data.id || ('lb_' + Date.now()), 64),
+          safeCell_(data.date || new Date().toISOString(), 40),
+          safeCell_(verifiedAcc ? ('acc_' + verifiedAcc.username) : rawSid, 64),
+          safeCell_(verifiedAcc ? verifiedAcc.fullName : data.studentName, 80),
+          safeCell_(verifiedAcc ? verifiedAcc.className : data.studentClass, 32),
+          safeCell_(data.examName, 140),
+          safeCell_(data.subject || 'Tổng hợp', 60),
+          scoreVal,
+          starsVal,
+          totalQ,
+          correctQ
+        ]);
+        CacheService.getScriptCache().remove(LEADERBOARD_CACHE_KEY);
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
       return jsonOut_({ ok: true });
     }
 
-    // Các thao tác quản trị (yêu cầu ADMIN_PIN)
+    // =========================================================================
+    // CÁC THAO TÁC QUẢN TRỊ (BẮT BUỘC MÃ PIN GIÁO VIÊN TRONG BODY POST)
+    // =========================================================================
     const pin = String(body.adminPin || '').trim();
-    if (pin !== ADMIN_PIN) return jsonOut_({ ok: false, error: 'Sai mã PIN quản trị của giáo viên!' });
+    if (!pin || pin !== currentAdminPin) return jsonOut_({ ok: false, error: 'Sai mã PIN quản trị của giáo viên!' });
 
-    // 4.0. Giáo viên thông báo vừa phát hành đề mới (để học sinh chỉ tự cập nhật khi có đề mới, không quét liên tục)
+    // 4.0A. Lấy danh sách tài khoản qua POST (an toàn, không lộ PIN trên URL)
+    if (action === 'listAccounts') {
+      const accounts = readAllAccounts_();
+      const scores = readAllScores_(false);
+      const statsMap = {};
+      scores.forEach(s => {
+        const key = String(s.studentId || '').toLowerCase().replace(/^acc_/, '');
+        if (!statsMap[key]) statsMap[key] = { attempts: 0, stars: 0 };
+        statsMap[key].attempts++;
+        statsMap[key].stars += Number(s.stars) || 0;
+      });
+      const enriched = accounts.map(a => ({
+        username: a.username,
+        password: a.password,
+        fullName: a.fullName,
+        className: a.className,
+        status: a.status,
+        createdAt: a.createdAt,
+        attempts: (statsMap[a.username] && statsMap[a.username].attempts) || 0,
+        stars: (statsMap[a.username] && statsMap[a.username].stars) || 0
+      }));
+      return jsonOut_({ ok: true, version: '5.8', accounts: enriched, recordsCount: scores.length });
+    }
+
+    // 4.0B. Đổi mã PIN quản trị lưu trực tiếp vào Script Properties
+    if (action === 'setAdminPin') {
+      const newPin = String(body.newPin || '').trim();
+      if (newPin.length < 6 || newPin.length > 32) {
+        return jsonOut_({ ok: false, error: 'Mã PIN mới cần dài từ 6 đến 32 ký tự.' });
+      }
+      PropertiesService.getScriptProperties().setProperty(ADMIN_PIN_PROP, newPin);
+      return jsonOut_({ ok: true });
+    }
+
+    // 4.0. Giáo viên thông báo vừa phát hành đề mới
     if (action === 'announceBankUpdate') {
       const info = {
         version: String(body.version || new Date().toISOString()).slice(0, 64),
@@ -12650,7 +12952,7 @@ function doPost(e) {
       };
       const rawInfo = JSON.stringify(info);
       PropertiesService.getScriptProperties().setProperty(BANK_UPDATE_PROP, rawInfo);
-      CacheService.getScriptCache().put(BANK_UPDATE_CACHE_KEY, rawInfo, 300);
+      safeCachePut_(BANK_UPDATE_CACHE_KEY, rawInfo, 300);
       return jsonOut_({ ok: true, bankUpdate: info });
     }
 
@@ -12661,79 +12963,96 @@ function doPost(e) {
       return jsonOut_({ ok: true, chatLocked: locked });
     }
 
-    // 4B. Giáo viên xóa lịch sử chat
+    // 4B. Giáo viên xóa lịch sử chat (có LockService)
     if (action === 'clearChat') {
-      const sh = getChatSheet_();
-      const lastRow = sh.getLastRow();
-      if (lastRow > 1) sh.deleteRows(2, lastRow - 1);
-      CacheService.getScriptCache().remove(CHAT_CACHE_KEY);
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(5000);
+        const sh = getChatSheet_();
+        const lastRow = sh.getLastRow();
+        if (lastRow > 1) sh.deleteRows(2, lastRow - 1);
+        CacheService.getScriptCache().remove(CHAT_CACHE_KEY);
+      } finally {
+        try { lock.releaseLock(); } catch (_) {}
+      }
       return jsonOut_({ ok: true });
     }
 
-    const sh = getAccountSheet_();
-    const accounts = readAllAccounts_();
+    // Các thao tác sửa bảng tài khoản học sinh (bọc LockService để không bao giờ lệch rowIndex)
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(5000);
+      const sh = getAccountSheet_();
+      const accounts = readAllAccounts_();
 
-    // 4. Thêm hoặc cập nhật 1 tài khoản
-    if (action === 'upsertAccount') {
-      const acc = body.account || {};
-      const uname = String(acc.username || '').trim().toLowerCase().replace(/\\s+/g, '');
-      const pass = String(acc.password || '').trim();
-      const fullName = String(acc.fullName || '').trim();
-      const className = String(acc.className || '').trim();
-      const status = acc.status === 'locked' ? 'locked' : 'active';
-      if (!uname || !pass || !fullName) return jsonOut_({ ok: false, error: 'Thiếu tên đăng nhập, mật khẩu hoặc họ tên!' });
-      const hit = accounts.find(a => a.username === uname);
-      if (hit) {
-        sh.getRange(hit.rowIndex, 2, 1, 4).setValues([[pass, fullName, className, status]]);
-      } else {
-        sh.appendRow([uname, pass, fullName, className, status, new Date().toISOString(), '']);
-      }
-      return jsonOut_({ ok: true, mode: hit ? 'updated' : 'created' });
-    }
-
-    // 5. Thêm hàng loạt tài khoản
-    if (action === 'bulkAddAccounts') {
-      const list = Array.isArray(body.accounts) ? body.accounts : [];
-      let added = 0, updated = 0;
-      const map = {};
-      accounts.forEach(a => { map[a.username] = a; });
-      list.forEach(acc => {
+      // 4. Thêm hoặc cập nhật 1 tài khoản
+      if (action === 'upsertAccount') {
+        const acc = body.account || {};
         const uname = String(acc.username || '').trim().toLowerCase().replace(/\\s+/g, '');
         const pass = String(acc.password || '').trim();
         const fullName = String(acc.fullName || '').trim();
         const className = String(acc.className || '').trim();
-        if (!uname || !pass || !fullName) return;
-        if (map[uname]) {
-          sh.getRange(map[uname].rowIndex, 2, 1, 3).setValues([[pass, fullName, className]]);
-          updated++;
+        const status = acc.status === 'locked' ? 'locked' : 'active';
+        if (!uname || !pass || !fullName) return jsonOut_({ ok: false, error: 'Thiếu tên đăng nhập, mật khẩu hoặc họ tên!' });
+        const hit = accounts.find(a => a.username === uname);
+        if (hit) {
+          sh.getRange(hit.rowIndex, 2, 1, 4).setValues([[safeCell_(pass, 64), safeCell_(fullName, 80), safeCell_(className, 32), status]]);
         } else {
-          sh.appendRow([uname, pass, fullName, className, 'active', new Date().toISOString(), '']);
-          added++;
+          sh.appendRow([safeCell_(uname, 64), safeCell_(pass, 64), safeCell_(fullName, 80), safeCell_(className, 32), status, new Date().toISOString(), '']);
         }
-      });
-      return jsonOut_({ ok: true, added: added, updated: updated });
-    }
+        CacheService.getScriptCache().remove(AVATAR_CACHE_KEY);
+        return jsonOut_({ ok: true, mode: hit ? 'updated' : 'created' });
+      }
 
-    // 6. Khóa / Mở khóa tài khoản
-    if (action === 'toggleLock') {
-      const uname = String(body.username || '').trim().toLowerCase();
-      const hit = accounts.find(a => a.username === uname);
-      if (!hit) return jsonOut_({ ok: false, error: 'Không tìm thấy tài khoản!' });
-      const nextStatus = body.status === 'locked' ? 'locked' : 'active';
-      sh.getRange(hit.rowIndex, 5).setValue(nextStatus);
-      return jsonOut_({ ok: true, status: nextStatus });
-    }
+      // 5. Thêm hàng loạt tài khoản (chống chèn trùng username trong cùng 1 danh sách)
+      if (action === 'bulkAddAccounts') {
+        const list = Array.isArray(body.accounts) ? body.accounts : [];
+        let added = 0, updated = 0;
+        const map = {};
+        accounts.forEach(a => { map[a.username] = a; });
+        list.forEach(acc => {
+          const uname = String(acc.username || '').trim().toLowerCase().replace(/\\s+/g, '');
+          const pass = String(acc.password || '').trim();
+          const fullName = String(acc.fullName || '').trim();
+          const className = String(acc.className || '').trim();
+          if (!uname || !pass || !fullName) return;
+          if (map[uname]) {
+            sh.getRange(map[uname].rowIndex, 2, 1, 3).setValues([[safeCell_(pass, 64), safeCell_(fullName, 80), safeCell_(className, 32)]]);
+            updated++;
+          } else {
+            sh.appendRow([safeCell_(uname, 64), safeCell_(pass, 64), safeCell_(fullName, 80), safeCell_(className, 32), 'active', new Date().toISOString(), '']);
+            map[uname] = { rowIndex: sh.getLastRow(), username: uname };
+            added++;
+          }
+        });
+        CacheService.getScriptCache().remove(AVATAR_CACHE_KEY);
+        return jsonOut_({ ok: true, added: added, updated: updated });
+      }
 
-    // 7. Xóa tài khoản
-    if (action === 'deleteAccount') {
-      const uname = String(body.username || '').trim().toLowerCase();
-      const hit = accounts.find(a => a.username === uname);
-      if (!hit) return jsonOut_({ ok: false, error: 'Không tìm thấy tài khoản!' });
-      sh.deleteRow(hit.rowIndex);
-      return jsonOut_({ ok: true });
-    }
+      // 6. Khóa / Mở khóa tài khoản
+      if (action === 'toggleLock') {
+        const uname = String(body.username || '').trim().toLowerCase();
+        const hit = accounts.find(a => a.username === uname);
+        if (!hit) return jsonOut_({ ok: false, error: 'Không tìm thấy tài khoản!' });
+        const nextStatus = body.status === 'locked' ? 'locked' : 'active';
+        sh.getRange(hit.rowIndex, 5).setValue(nextStatus);
+        return jsonOut_({ ok: true, status: nextStatus });
+      }
 
-    return jsonOut_({ ok: false, error: 'Yêu cầu không hợp lệ: ' + action });
+      // 7. Xóa tài khoản
+      if (action === 'deleteAccount') {
+        const uname = String(body.username || '').trim().toLowerCase();
+        const hit = accounts.find(a => a.username === uname);
+        if (!hit) return jsonOut_({ ok: false, error: 'Không tìm thấy tài khoản!' });
+        sh.deleteRow(hit.rowIndex);
+        CacheService.getScriptCache().remove(AVATAR_CACHE_KEY);
+        return jsonOut_({ ok: true });
+      }
+
+      return jsonOut_({ ok: false, error: 'Yêu cầu không hợp lệ: ' + action });
+    } finally {
+      try { lock.releaseLock(); } catch (_) {}
+    }
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   }
@@ -12838,8 +13157,15 @@ function doPost(e) {
   async function pushScoreToCloud(record) {
     const url = getCloudUrl();
     if (!url || !record) return;
+    const stu = typeof window.v45GetCurrentStudent === 'function' ? window.v45GetCurrentStudent() : null;
+    const payload = {
+      action: 'submitScore',
+      username: stu && stu.username ? String(stu.username).trim().toLowerCase() : '',
+      password: stu && stu.password ? String(stu.password) : '',
+      record
+    };
     try {
-      await postGas({ action: 'submitScore', record });
+      await postGas(payload);
       setTimeout(() => fetchCloudLeaderboard(true), 1000);
     } catch (err) {
       try {
@@ -12847,7 +13173,7 @@ function doPost(e) {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'submitScore', record })
+          body: JSON.stringify(payload)
         });
         setTimeout(() => fetchCloudLeaderboard(true), 1600);
       } catch (e2) { console.warn('V4.8 push score failed:', e2); }
@@ -13031,7 +13357,7 @@ function doPost(e) {
     try { localStorage.setItem(ADMIN_PIN_KEY, pin); } catch (_) {}
     if (!silent) setAccStatus('Đang tải danh sách tài khoản từ Google Sheets…', false);
     try {
-      const resp = await getGas({ action: 'listAccounts', adminPin: pin });
+      const resp = await postGas({ action: 'listAccounts', adminPin: pin });
       if (!resp || !resp.ok) {
         setAccStatus('⚠ ' + ((resp && resp.error) || 'Không tải được danh sách tài khoản. Kiểm tra mã PIN và phiên bản Apps Script!'), true);
         return;
@@ -13485,7 +13811,10 @@ function doPost(e) {
   body:not(.v49-teacher-authed) #v49TeacherLogoutBtn,
   body:not(.v49-teacher-authed) #v361TeacherPanel,
   body:not(.v49-teacher-authed) #v46CloudTeacherCard,
-  body:not(.v49-teacher-authed) #v48AccountManagerCard {
+  body:not(.v49-teacher-authed) #v48AccountManagerCard,
+  body:not(.v49-teacher-authed) #v66TeacherTheoryBox,
+  body:not(.v49-teacher-authed) #v66LeftShortcutWrap,
+  body:not(.v49-teacher-authed) #v66LibPopupShortcut {
     display: none !important;
   }
 
@@ -13530,7 +13859,8 @@ function doPost(e) {
   }
   window.v49IsTeacherAuthed = isTeacherAuthed;
 
-  function setTeacherSession(remember) {
+  function setTeacherSession(remember, verifiedPin) {
+    const pinToUse = String(verifiedPin || localStorage.getItem(ADMIN_PIN_KEY) || TEACHER_PASS).trim();
     const sess = { username: TEACHER_USER, authed: true, loggedInAt: new Date().toISOString() };
     try {
       sessionStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify(sess));
@@ -13539,17 +13869,18 @@ function doPost(e) {
       // Xóa phiên học sinh khi đăng nhập giáo viên để tránh lẫn vai trò
       sessionStorage.removeItem(STUDENT_PROFILE_KEY);
       localStorage.removeItem(STUDENT_PROFILE_KEY);
-      localStorage.setItem(ADMIN_PIN_KEY, TEACHER_PASS);
+      localStorage.setItem(ADMIN_PIN_KEY, pinToUse);
     } catch (_) {}
     document.body.classList.add('v49-teacher-authed');
     const pinInp = $('v48AdminPinInput');
-    if (pinInp) pinInp.value = TEACHER_PASS;
+    if (pinInp) pinInp.value = pinToUse;
   }
 
   function logoutTeacher() {
     try {
       sessionStorage.removeItem(TEACHER_SESSION_KEY);
       localStorage.removeItem(TEACHER_SESSION_KEY);
+      localStorage.removeItem(ADMIN_PIN_KEY);
     } catch (_) {}
     document.body.classList.remove('v49-teacher-authed');
     document.body.classList.add('v22-student-mode');
@@ -13604,13 +13935,32 @@ function doPost(e) {
           return;
         }
 
-        // Trường hợp đăng nhập tài khoản Giáo viên
+        // Trường hợp đăng nhập tài khoản Giáo viên (ưu tiên xác thực mã PIN trực tiếp qua Apps Script nếu đã kết nối)
         if (uname === TEACHER_USER) {
-          if (pass !== TEACHER_PASS) {
+          const cloudUrl = (typeof window.v46GetCloudUrl === 'function') ? window.v46GetCloudUrl() : '';
+          let pinVerified = false;
+          if (cloudUrl) {
+            try {
+              const vRes = await fetch(cloudUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'verifyTeacher', adminPin: pass }),
+                redirect: 'follow'
+              });
+              const vData = await vRes.json().catch(() => null);
+              if (vData && vData.ok === true) {
+                pinVerified = true;
+              } else if (vData && vData.ok === false && /sai mã pin/i.test(String(vData.error || ''))) {
+                showLoginMessage('Sai mật khẩu tài khoản Giáo viên! Vui lòng kiểm tra lại.', true);
+                return;
+              }
+            } catch (_) {}
+          }
+          if (!pinVerified && pass !== TEACHER_PASS) {
             showLoginMessage('Sai mật khẩu tài khoản Giáo viên! Vui lòng kiểm tra lại.', true);
             return;
           }
-          setTeacherSession(remember);
+          setTeacherSession(remember, pass);
           $('v45ProfileModal')?.classList.remove('v45-open');
           if (typeof window.v40EnterRole === 'function') window.v40EnterRole('teacher', true);
           else document.body.classList.remove('v22-student-mode');
@@ -14404,6 +14754,8 @@ function doPost(e) {
       const resp = await gasPost({
         action: 'heartbeat',
         username: me.username,
+        password: me.role === 'student' ? (me.password || '') : '',
+        adminPin: me.role === 'teacher' ? (me.adminPin || '') : '',
         fullName: me.fullName,
         className: me.className,
         role: me.role,
@@ -14430,7 +14782,7 @@ function doPost(e) {
     const me = getIdentity();
     if (!url || !me) return;
     try {
-      const blob = new Blob([JSON.stringify({ action: 'leave', username: me.username })], { type: 'text/plain;charset=utf-8' });
+      const blob = new Blob([JSON.stringify({ action: 'leave', role: me.role, username: me.username, password: me.role === 'student' ? (me.password || '') : '', adminPin: me.role === 'teacher' ? (me.adminPin || '') : '' })], { type: 'text/plain;charset=utf-8' });
       if (navigator.sendBeacon) navigator.sendBeacon(url, blob);
     } catch (_) {}
   }
@@ -14443,9 +14795,11 @@ function doPost(e) {
     const me = getIdentity();
     isPollingLive = true;
     try {
-      const data = await gasGet({
+      const data = await gasPost({
         action: 'liveState',
         username: me ? me.username : '',
+        password: (me && me.role === 'student') ? (me.password || '') : '',
+        adminPin: (me && me.role === 'teacher') ? (me.adminPin || '') : '',
         role: me ? me.role : 'student'
       });
       if (data && data.ok && Array.isArray(data.online) && Array.isArray(data.messages)) {
@@ -14861,7 +15215,7 @@ function doPost(e) {
         return res;
       }
 
-      const isLivePing = url.includes('action=liveState') || (method === 'POST' && bodyStr.includes('heartbeat'));
+      const isLivePing = url.includes('action=liveState') || (method === 'POST' && (bodyStr.includes('"heartbeat"') || bodyStr.includes('"liveState"')));
       if (isLivePing && isStudentMode()) {
         const res = await nativeFetch(input, init);
         try {
@@ -16234,11 +16588,13 @@ function doPost(e) {
     const list = Array.isArray(cachedOnline) ? cachedOnline.filter(p => p && p.role !== 'teacher') : [];
     const rows = list.length ? list.slice(0, 8).map(p => {
       const isMe = String(p.username || '').toLowerCase() === myUname;
+      const cloudAv = (readJSON(AVATAR_MAP_KEY, {}) || {})[String(p.username || '').toLowerCase()] || null;
+      const resolvedUrl = p.avatarDataUrl || (cloudAv && cloudAv.dataUrl) || '';
       const av = isMe ? getCustomProfile() : {
-        type: p.avatarDataUrl ? 'upload' : 'preset',
-        preset: p.avatarPreset || 'owl',
-        dataUrl: p.avatarDataUrl || '',
-        frame: p.avatarFrame || 'none'
+        type: resolvedUrl ? 'upload' : 'preset',
+        preset: p.avatarPreset || (cloudAv && cloudAv.preset) || 'owl',
+        dataUrl: resolvedUrl,
+        frame: p.avatarFrame || (cloudAv && cloudAv.frame) || 'none'
       };
       const statusTxt = p.status === 'in_exam' ? `Đang luyện ${p.subject || 'đề'}` : 'Đang trực tuyến';
       return `
@@ -17163,6 +17519,7 @@ function doPost(e) {
     const resp = await gasCall({
       action: 'createChallenge',
       username: stu ? stu.username : 'guest',
+      password: stu ? (stu.password || '') : '',
       fullName: stu ? stu.name : 'Học sinh',
       className: stu ? stu.className : '',
       avatarPreset: custom.studentAvatarPreset,
@@ -17224,6 +17581,7 @@ function doPost(e) {
       action: 'joinChallenge',
       code,
       username: stu ? stu.username : 'guest',
+      password: stu ? (stu.password || '') : '',
       fullName: stu ? stu.name : 'Học sinh',
       className: stu ? stu.className : '',
       avatarPreset: custom.studentAvatarPreset,
@@ -17255,6 +17613,7 @@ function doPost(e) {
         action: 'submitChallenge',
         code: room.code,
         username: uname,
+        password: stu ? (stu.password || '') : '',
         fullName: stu ? stu.name : 'Học sinh',
         className: stu ? stu.className : '',
         avatarPreset: custom.studentAvatarPreset,
@@ -17443,9 +17802,7 @@ function doPost(e) {
           parsed.avatarPreset = custom.studentAvatarPreset || 'owl';
           parsed.avatarFrame = custom.studentAvatarFrame || 'none';
           parsed.studentTitle = custom.studentTitle || '';
-          if (custom.studentAvatarType === 'upload' && custom.studentAvatarDataUrl && custom.studentAvatarDataUrl.length <= 18000) {
-            parsed.avatarDataUrl = custom.studentAvatarDataUrl;
-          }
+          // V32: Không gửi avatarDataUrl (base64 nặng) trong heartbeat để tránh tràn 100KB CacheService; client lấy ảnh từ AVATAR_MAP_KEY
           init = Object.assign({}, init, { body: JSON.stringify(parsed) });
         }
       }
@@ -18758,11 +19115,15 @@ function doPost(e) {
   window.v66SyncTheoriesFromPack = function (pack) {
     if (!pack || typeof pack !== 'object') return;
     let incoming = Array.isArray(pack.theories) ? pack.theories : null;
+    let explicitEmpty = pack.theoriesExplicit === true && Array.isArray(pack.theories);
     if ((!incoming || !incoming.length) && Array.isArray(pack.exams)) {
-      const carrier = pack.exams.find(e => e && Array.isArray(e._attachedTheories) && e._attachedTheories.length);
-      if (carrier) incoming = carrier._attachedTheories;
+      const carrier = pack.exams.find(e => e && Array.isArray(e._attachedTheories));
+      if (carrier) {
+        incoming = carrier._attachedTheories;
+        if (carrier._theoriesExplicit === true) explicitEmpty = true;
+      }
     }
-    if (incoming && incoming.length) {
+    if (incoming && (incoming.length > 0 || explicitEmpty)) {
       saveTheoryPacks(incoming);
     }
   };
@@ -19170,6 +19531,11 @@ function doPost(e) {
   }
 
   window.v66HandleTheoryUpload = async function (input) {
+    if (typeof window.v49IsTeacherAuthed === 'function' && !window.v49IsTeacherAuthed()) {
+      if (typeof showToast === 'function') showToast('Chỉ Giáo viên mới được nạp Bí kíp Lý thuyết!', 'warning');
+      if (input) input.value = '';
+      return;
+    }
     const file = input && input.files && input.files[0];
     if (!file) return;
     const sel = document.getElementById('v66SubjectSelect');
@@ -19192,6 +19558,10 @@ function doPost(e) {
   };
 
   window.v66DeleteTheoryPack = function (id) {
+    if (typeof window.v49IsTeacherAuthed === 'function' && !window.v49IsTeacherAuthed()) {
+      if (typeof showToast === 'function') showToast('Chỉ Giáo viên mới được xóa Bí kíp Lý thuyết!', 'warning');
+      return;
+    }
     if (!confirm('Xóa gói Bí kíp Lý thuyết này khỏi máy?')) return;
     const list = getTheoryPacks().filter(p => p.id !== id);
     saveTheoryPacks(list);
@@ -19272,6 +19642,14 @@ function doPost(e) {
     if (!m) {
       m = document.createElement('div');
       m.id = 'v66TheoryModal';
+      m.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest('[data-v66-speak]');
+        if (!btn) return;
+        const txt = btn.getAttribute('data-v66-speak') || '';
+        const isSlow = btn.getAttribute('data-v66-slow') === '1';
+        const isEn = btn.getAttribute('data-v66-en') === '1';
+        if (txt) speakTheoryText(txt, isSlow, isEn);
+      });
       document.body.appendChild(m);
     }
     return m;
@@ -19334,7 +19712,7 @@ function doPost(e) {
         const bricks = (fm.blocks || []).map((b, bIdx) =>
           `<span class="v66-brick c${bIdx % 5}">[ ${esc(b)} ]</span>`
         ).join('<span class="v66-plus">+</span>');
-        const exSpeak = fm.example ? `onclick="window.v66Speak('${esc(fm.example).replace(/'/g, "\\'")}', false, ${pack.isEnglish ? 'true' : 'false'})"` : '';
+        const exSpeak = fm.example ? `data-v66-speak="${esc(fm.example)}" data-v66-slow="0" data-v66-en="${pack.isEnglish ? '1' : '0'}"` : '';
         return `
           <div class="${fIdx === 0 ? '' : 'mt-2.5 pt-2.5 border-t border-slate-100'}">
             ${fIdx === 0 ? `<div class="v66-formula-row">${bricks}</div>` : ''}
@@ -19362,8 +19740,8 @@ function doPost(e) {
             <span class="truncate">${ui.previewFlipped ? `<span class="text-emerald-700">${esc(curPrevCard.back)}</span>` : `${esc(curPrevCard.front)} <span class="text-sky-500">→</span> <span class="text-indigo-700">${esc(curPrevCard.back)}</span>`}</span>
             <span class="text-xs font-extrabold text-sky-600 shrink-0">↻ ${secCards.length > 1 ? `${(ui.previewCardIdx % secCards.length) + 1}/${secCards.length}` : 'Lật'}</span>
           </div>
-          <button type="button" onclick="window.v66Speak('${esc(curPrevCard.speak || (curPrevCard.front + ', ' + curPrevCard.back)).replace(/'/g, "\\'")}', false, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-normal">🔊 Nghe chuẩn</button>
-          <button type="button" onclick="window.v66Speak('${esc(curPrevCard.speak || (curPrevCard.front + ', ' + curPrevCard.back)).replace(/'/g, "\\'")}', true, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-slow">🐢 Nghe chậm</button>
+          <button type="button" data-v66-speak="${esc(curPrevCard.speak || (curPrevCard.front + ', ' + curPrevCard.back))}" data-v66-slow="0" data-v66-en="${pack.isEnglish ? '1' : '0'}" class="v66-audio-btn v66-audio-normal">🔊 Nghe chuẩn</button>
+          <button type="button" data-v66-speak="${esc(curPrevCard.speak || (curPrevCard.front + ', ' + curPrevCard.back))}" data-v66-slow="1" data-v66-en="${pack.isEnglish ? '1' : '0'}" class="v66-audio-btn v66-audio-slow">🐢 Nghe chậm</button>
         </div>` : '';
 
       // Vocab / Pronunciation clickable chips (Section 7)
@@ -19373,7 +19751,7 @@ function doPost(e) {
             <div class="p-3 rounded-2xl bg-sky-50/70 border border-sky-200">
               <div class="text-xs font-black text-sky-900 mb-2">${esc(vg.title)} <span class="text-[11px] font-bold text-slate-500">(bấm từ để nghe phát âm chuẩn)</span></div>
               <div class="flex flex-wrap gap-1.5">
-                ${(vg.words || []).map(w => `<button type="button" onclick="window.v66Speak('${esc(w).replace(/'/g, "\\'")}', false, true)" class="v66-vocab-chip">🔊 ${esc(w)}</button>`).join('')}
+                ${(vg.words || []).map(w => `<button type="button" data-v66-speak="${esc(w)}" data-v66-slow="0" data-v66-en="1" class="v66-vocab-chip">🔊 ${esc(w)}</button>`).join('')}
               </div>
             </div>`).join('')}
         </div>` : '';
@@ -19398,7 +19776,7 @@ function doPost(e) {
             <div class="w-24 h-24 shrink-0 flex items-center justify-center">${renderOwlCompact()}</div>
             <div class="v66-word-chip ${ui.miniFeedback}">
               ${esc(curItem.text)}
-              ${pack.isEnglish && /^[a-zA-Z\s'-]+$/.test(curItem.text) ? `<div class="mt-1"><button type="button" onclick="window.v66Speak('${esc(curItem.text).replace(/'/g, "\\'")}', false, true)" class="text-[11px] font-extrabold text-sky-600 hover:underline">🔊 Nghe từ</button></div>` : ''}
+              ${pack.isEnglish && /^[a-zA-Z\s'-]+$/.test(curItem.text) ? `<div class="mt-1"><button type="button" data-v66-speak="${esc(curItem.text)}" data-v66-slow="0" data-v66-en="1" class="text-[11px] font-extrabold text-sky-600 hover:underline">🔊 Nghe từ</button></div>` : ''}
             </div>
           </div>
           <div class="v66-buckets">
@@ -19538,8 +19916,8 @@ function doPost(e) {
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
-              <button type="button" onclick="window.v66Speak('${esc(card.speak || (card.front + ', ' + card.back)).replace(/'/g, "\\'")}', false, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-normal">🔊 Nghe chuẩn (1.0x)</button>
-              <button type="button" onclick="window.v66Speak('${esc(card.speak || (card.front + ', ' + card.back)).replace(/'/g, "\\'")}', true, ${pack.isEnglish ? 'true' : 'false'})" class="v66-audio-btn v66-audio-slow">🐢 Nghe chậm (0.78x)</button>
+              <button type="button" data-v66-speak="${esc(card.speak || (card.front + ', ' + card.back))}" data-v66-slow="0" data-v66-en="${pack.isEnglish ? '1' : '0'}" class="v66-audio-btn v66-audio-normal">🔊 Nghe chuẩn (1.0x)</button>
+              <button type="button" data-v66-speak="${esc(card.speak || (card.front + ', ' + card.back))}" data-v66-slow="1" data-v66-en="${pack.isEnglish ? '1' : '0'}" class="v66-audio-btn v66-audio-slow">🐢 Nghe chậm (0.78x)</button>
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4 pt-4 border-t border-slate-100">
               <button type="button" onclick="window.v66FcMove(-1)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black">← Thẻ trước</button>
